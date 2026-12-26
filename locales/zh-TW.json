@@ -1,0 +1,49 @@
+{
+  "appTitle": "Web Visual IDE",
+  "shortcuts": "快捷鍵",
+  "theme": "主題",
+  "upload": "上傳檔案",
+  "exportBtn": "匯出／下載",
+  "tools": {
+    "html": "HTML+CSS+JS",
+    "python": "Python",
+    "cmdbat": "CMD/BAT",
+    "powershell": "PowerShell",
+    "swift": "Swift/Xcode",
+    "csharp": "C#",
+    "cpp": "C++",
+    "rust": "Rust",
+    "dll": "DLL",
+    "translate": "即時翻譯",
+    "spreadsheet": "試算表",
+    "zip": "ZIP"
+  },
+  "files": {
+    "html": "index.html",
+    "css": "style.css",
+    "js1": "script1.js",
+    "js2": "script2.js",
+    "js3": "script3.js",
+    "py": "main.py"
+  },
+  "translate": {
+    "zh": "繁體中文",
+    "en": "English",
+    "id": "Bahasa Indonesia",
+    "idle": "待命（停手 2 秒後翻譯）",
+    "translating": "翻譯中...",
+    "done": "翻譯完成"
+  },
+  "limits": {
+    "mobileUploadMax": "手機上傳上限 50MB，超過禁止",
+    "desktopUploadWarn": "檔案大於 50MB，請注意記憶體用量",
+    "zipExtractWarn": "解壓後大於 30MB，請注意記憶體",
+    "draftWarn": "草稿容量超過 10MB，請手動匯出",
+    "modelDownloadWarn": "翻譯模型首次下載約 600MB，會用好多流量"
+  },
+  "diagnose": {
+    "noError": "冇發現錯誤，程式碼通過靜態檢查。",
+    "applyFix": "一鍵套用建議",
+    "wasmWarn": "重型 WASM 會用好多流量，確定載入？"
+  }
+}
