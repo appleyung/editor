@@ -247,3 +247,36 @@ Ctrl/Cmd+S 儲存／匯出、O 開啟、F 搜尋、H 取代、Z/Y 復原／重�
 · 任何新功能加入前，要先更新本檔
 
 <!-- ======== [7/7] END ======== -->
+
+<!-- ======== [附加段落] 開發進度與交接備註 (給下一個 AI) ======== -->
+## 25. 開發進度（更新至本對話結束時）
+- 已完成並輸出檔案：
+  - HTML：`index.html`
+  - CSS（11 個）：`style.css`、`variables.css`、`reset.css`、`layout.css`、`editor.css`、`preview.css`、`snippets.css`、`diagnose.css`、`translate.css`、`spreadsheet.css`、`zip.css`
+  - JS 核心與 UI：`config.js`、`main.js`、`layout.js`、`tabs.js`、`toast.js`、`modal.js`、`progress.js`、`shortcuts.js`、`a11y.js`
+  - 編輯器：`editorManager.js`、`autoIndent.js`、`highlight.js`、`drafts.js`
+  - 預覽：`iframeBridge.js`、`dragMove.js`、`layers.js`、`syncCode.js`、`elementTree.js`、`propsPanel.js`
+  - Snippet：`snippetData.js`、`snippetManager.js`
+  - 模擬測試：`simulator.js`、`pythonLoader.js`
+  - 診斷工具（10 個）：`diagnoseManager.js`、`htmlJs.js`、`python.js`、`cmdBat.js`、`powershell.js`、`swift.js`、`csharp.js`、`cpp.js`、`rust.js`、`dll.js`
+  - 說明文件：`AI_CONTEXT.md`
+
+- 未完成檔案（下一個 AI 需接續輸出）：
+  1. 翻譯（4）：`js/translate/translateManager.js`、`transformersEngine.js`、`onnxEngine.js`、`fallback.js`
+  2. 試算表（6）：`js/spreadsheet/spreadsheetManager.js`、`hyperformulaEngine.js`、`sheetJsBridge.js`、`encoding.js`、`tableOps.js`、`tableUI.js`
+  3. 匯出與下載（5）：`js/export/pdfExport.js`、`sheetExport.js`、`codeExport.js`、`zipExport.js`、`js/download/downloader.js`
+  4. ZIP 上傳（1）：`js/zip/zipUpload.js`
+  5. 上傳與限制（2）：`js/upload/uploader.js`、`limits.js`
+  6. 其他（2）：`js/misc/errorReport.js`、`storage.js`
+  7. 語言檔（2）：`locales/zh-TW.json`、`en.json`
+  8. PWA（2）：`manifest.json`、`sw.js`
+  9. 說明文件（1）：`README.md`
+
+- 外部預留位置（21 個資料夾）：`vendor/`、`models/`、`fonts/`、`assets/`（唔使寫程式碼）
+
+- 接續規則：
+  1. 必須嚴格遵守「程式碼輸出鐵則」：每段 9,100 字內（頭尾提示連內容一齊喺 code block 內）、45–50 行內、完整結構。
+  2. 下一個檔案應由 `js/translate/translateManager.js` 開始。
+  3. 唔好重覆輸出已完成嘅檔案，除非使用者要求修改。
+
+<!-- ======== [附加段落] END ======== -->
