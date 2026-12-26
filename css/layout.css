@@ -1,84 +1,75 @@
-/* ======== [1/4] 頂欄、工具切換列與主要工作區骨架 (桌面左右、手機上下) ======== */
+/* ======== [1/4] 頂欄、工具切換列與按鈕防斷行 (手機橫向滾動 + nowrap) ======== */
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: 8px;
   min-height: var(--header-h);
-  padding: 6px 12px;
+  padding: 6px 10px;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--card-bd);
   flex-shrink: 0;
-  z-index: var(--z-sticky);
+  overflow: hidden;
 }
-
 .logo {
   font-size: var(--fs-md);
   font-weight: 800;
   color: var(--text);
-  display: flex;
-  align-items: center;
-  gap: 6px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
-
-.logo span {
-  background: var(--pri-soft);
-  color: var(--pri);
-  font-size: var(--fs-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-xs);
-  font-weight: 700;
-}
-
+.logo span { display: none; }
 .top-actions {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
+  flex: 1;
+  justify-content: flex-end;
 }
-
-.top-actions::-webkit-scrollbar {
-  display: none;
+.top-actions::-webkit-scrollbar { display: none; }
+.top-actions button,
+.top-actions select {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
 }
-
 .tool-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 6px 10px;
   background: var(--bg);
   border-bottom: 1px solid var(--card-bd);
   overflow-x: auto;
   scrollbar-width: none;
   flex-shrink: 0;
-  z-index: var(--z-toolbar);
 }
-
-.tool-tabs::-webkit-scrollbar {
-  display: none;
-}
-
+.tool-tabs::-webkit-scrollbar { display: none; }
 .tool-tab {
+  white-space: nowrap;
   flex-shrink: 0;
+  min-height: 34px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--text-secondary);
   border: 1px solid var(--card-bd);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
+  font-size: 12px;
 }
-
 .tool-tab.active {
   background: var(--pri);
-  color: #ffffff;
+  color: #fff;
   border-color: var(--pri);
   font-weight: 700;
 }
+/* ======== [1/4] END ======== */
 
+/* ======== [2/4] 工作區高度分配、編輯器/預覽框架與工具列防變形 ======== */
 .workspace {
   flex: 1;
   display: grid;
@@ -88,9 +79,6 @@
   min-height: 0;
   overflow: hidden;
 }
-/* ======== [1/4] END ======== */
-
-/* ======== [2/4] 編輯器與預覽面板框架、側邊面板與工具面板切換 ======== */
 .panel-editor,
 .panel-preview {
   display: flex;
@@ -102,59 +90,34 @@
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-
-.file-tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 6px 0;
-  background: var(--bg);
-  border-bottom: 1px solid var(--card-bd);
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex-shrink: 0;
-}
-
-.file-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.file-tab {
-  padding: 6px 12px;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  background: transparent;
-  color: var(--muted);
-  border: 1px solid transparent;
-  border-bottom: 0;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-
-.file-tab.active {
-  background: var(--card);
-  color: var(--text);
-  border-color: var(--card-bd);
-  font-weight: 700;
-}
-
+.file-tabs,
 .editor-toolbar,
 .preview-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--card-bd);
+  gap: 4px;
+  padding: 4px 6px;
   overflow-x: auto;
   scrollbar-width: none;
   flex-shrink: 0;
+  white-space: nowrap;
 }
-
+.file-tabs::-webkit-scrollbar,
 .editor-toolbar::-webkit-scrollbar,
-.preview-toolbar::-webkit-scrollbar {
-  display: none;
+.preview-toolbar::-webkit-scrollbar { display: none; }
+.file-tabs { background: var(--bg); border-bottom: 1px solid var(--card-bd); }
+.editor-toolbar,
+.preview-toolbar { background: var(--bg-elevated); border-bottom: 1px solid var(--card-bd); }
+.file-tab,
+.editor-toolbar button,
+.preview-toolbar button,
+.preview-toolbar label {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 12px;
+  min-height: 32px;
+  padding: 4px 8px;
 }
-
 .editor-container,
 .preview-container {
   flex: 1;
@@ -162,17 +125,19 @@
   position: relative;
   overflow: hidden;
 }
+/* ======== [2/4] END ======== */
 
+/* ======== [3/4] 工具面板與側邊面板預設隱藏 (避免全部疊出) ======== */
 .side-panel {
+  display: none;
   background: var(--card);
   border: 1px solid var(--card-bd);
   border-radius: var(--radius-md);
-  display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
 }
-
+.side-panel.mobile-open { display: flex; }
 .tool-panel {
   display: none;
   flex-direction: column;
@@ -182,48 +147,40 @@
   border: 1px solid var(--card-bd);
   border-radius: var(--radius-md);
   overflow: hidden;
-  margin: 0 8px 8px;
+  margin: 8px;
 }
+.tool-panel.active { display: flex; }
 
-.tool-panel.active {
-  display: flex;
-}
-/* ======== [2/4] END ======== */
-
-/* ======== [3/4] 翻譯面板左右分欄、試算表工具列與 ZIP 區域版面 ======== */
+/* 翻譯左右分欄 */
 .translate-grid {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  gap: 10px;
-  padding: 10px;
+  gap: 8px;
+  padding: 8px;
   flex: 1;
   min-height: 0;
 }
-
 .trans-right {
   display: grid;
   grid-template-rows: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
 }
-
 .trans-box {
   display: flex;
   flex-direction: column;
   background: var(--bg);
   border: 1px solid var(--card-bd);
   border-radius: var(--radius-sm);
-  padding: 8px;
+  padding: 6px;
   min-height: 0;
 }
-
 .trans-box label {
-  font-size: var(--fs-xs);
+  font-size: 11px;
   font-weight: 700;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
-
 .trans-box textarea {
   flex: 1;
   width: 100%;
@@ -231,115 +188,40 @@
   background: transparent;
   border: 0;
   color: var(--text);
-  line-height: 1.5;
-}
-
-.translate-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-top: 1px solid var(--card-bd);
-  background: var(--bg-elevated);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.sheet-toolbar,
-.preview-toolbar label,
-.grid-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.sheet-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--card-bd);
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-
-#zipContentList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 /* ======== [3/4] END ======== */
 
-/* ======== [4/4] 手機響應式版面、iPhone 17 斷點與安全區適配 (上下排列 + 44px 觸控) ======== */
+/* ======== [4/4] 手機響應式：上下排列、隱藏側邊面板、翻譯上下排 ======== */
 @media (max-width: 860px) {
+  .topbar { padding: 4px 8px; gap: 4px; }
+  .logo { font-size: 13px; }
+  .top-actions button,
+  .top-actions select { min-height: 30px; padding: 3px 6px; font-size: 11px; }
+
   .workspace {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr 1fr;
     padding: 6px;
     gap: 6px;
   }
+  .side-panel { display: none !important; }
+  .side-panel.mobile-open { display: flex !important; }
 
-  .side-panel {
-    display: none;
-  }
-
-  .side-panel.mobile-open {
-    display: flex;
-    position: fixed;
-    left: var(--safe-left);
-    right: var(--safe-right);
-    bottom: var(--safe-bottom);
-    max-height: 55dvh;
-    z-index: var(--z-panel);
-    box-shadow: var(--shadow-lg);
-  }
+  .tool-panel { margin: 6px; }
 
   .translate-grid {
     grid-template-columns: 1fr;
-    grid-template-rows: 1.3fr 1fr;
+    grid-template-rows: 1.25fr 1fr;
   }
-
   .trans-right {
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
   }
-
-  .logo span {
-    display: none;
-  }
-
-  .topbar {
+  .editor-toolbar button,
+  .preview-toolbar button,
+  .preview-toolbar label {
+    min-height: 34px;
     padding: 4px 8px;
-  }
-
-  .top-actions button,
-  .top-actions select {
-    padding: 6px 10px;
-    font-size: var(--fs-xs);
-  }
-
-  .tool-tab,
-  .file-tab {
-    min-height: 40px;
-  }
-}
-
-/* iPhone 直向 402×874 專用微調：避免上方圓角遮擋 */
-@supports (padding-top: env(safe-area-inset-top)) {
-  body.ios-standalone #app {
-    padding-top: calc(var(--safe-top) + 4px);
-  }
-}
-
-/* 橫向桌面大屏最大化編輯空間 */
-@media (min-width: 1280px) {
-  .workspace {
-    grid-template-columns: 1.15fr 0.85fr;
   }
 }
 /* ======== [4/4] END ======== */
