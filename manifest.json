@@ -1,0 +1,25 @@
+{
+  "name": "Web Visual IDE — 多語言診斷、可視化編輯、翻譯與試算表",
+  "short_name": "Web Visual IDE",
+  "description": "純前端多語言靜態分析、HTML/CSS/JS 可視化編輯、CSV/Excel 試算表、即時翻譯、ZIP 上傳下載",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f19",
+  "theme_color": "#0b0f19",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
