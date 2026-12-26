@@ -133,6 +133,11 @@ async function loadAllAvailableModules() {
     safeImport("./runtime/simulator.js", "initSimulator"),
     safeImport("./snippets/snippetManager.js", "initSnippetManager"),
     safeImport("./diagnose/diagnoseManager.js", "initDiagnoseManager"),
+    safeImport("./translate/translateManager.js", "initTranslateManager"),
+    safeImport("./spreadsheet/spreadsheetManager.js", "initSpreadsheetManager"),
+    safeImport("./zip/zipUpload.js", "initZipUpload"),
+    safeImport("./upload/uploader.js", "initUploader"),
+    safeImport("./misc/errorReport.js", "initErrorReport"),
   ];
   await Promise.allSettled(tasks);
 }
@@ -155,10 +160,14 @@ async function initApp() {
     if (typeof tabsMod.activateFileTab === "function") {
       tabsMod.activateFileTab("html");
     }
-  } catch {
-    // tabs.js 未載入時略過
-  }
+  } catch {}
+
   hideAllToolPanelsInitially();
+
+  // 初始化完成後主動執行一次 HTML+CSS 預覽，避免右邊永遠白色
+  setTimeout(() => {
+    window.dispatchEvent(new CustomEvent("app:run-test"));
+  }, 120);
 
   if (isMobileDevice()) {
     document.body.classList.add("is-mobile");
@@ -167,6 +176,7 @@ async function initApp() {
     detail: { loaded: state.loadedModules, missing: state.missingModules }
   }));
 }
+// ======== [3/4] END ========
 
 // ======== [4/4] 啟動入口與事件監聽 ========
 if (document.readyState === "loading") {
