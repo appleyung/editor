@@ -1,4 +1,4 @@
-// ======== [1/4] 安全動態載入器與基礎狀態 (冇檔就略過，唔阻其他 JS) ========
+// ======== [1/4] 安全動態載入器與基礎狀態 ========
 import { APP_CONFIG, I18N_KEYS, isMobileDevice } from "./config.js";
 
 const state = {
@@ -46,8 +46,8 @@ function toggleTheme() {
   root.setAttribute("data-theme", next);
   localStorage.setItem("app-theme", next);
 }
-// ======== [1/4] END ========
-// ======== [2/4] 介面語言、Safe-area 與頂部操作事件 (唔依賴其他模組) ========
+
+// ======== [2/4] 介面語言、Safe-area 與頂部操作事件 ========
 function initLang() {
   const sel = document.getElementById("selLang");
   if (!sel) return;
@@ -111,9 +111,8 @@ function hideAllToolPanelsInitially() {
     el.classList.remove("mobile-open");
   });
 }
-// ======== [2/4] END ========
 
-// ======== [3/4] 動態載入所有已存在模組 (缺檔自動略過，不中斷其他功能) ========
+// ======== [3/4] 動態載入所有已存在模組 ========
 async function loadAllAvailableModules() {
   const tasks = [
     safeImport("./ui/toast.js", "initToast"),
@@ -135,8 +134,18 @@ async function loadAllAvailableModules() {
     safeImport("./snippets/snippetManager.js", "initSnippetManager"),
     safeImport("./diagnose/diagnoseManager.js", "initDiagnoseManager"),
   ];
-
   await Promise.allSettled(tasks);
+}
+
+async function initApp() {
+  initSafeArea();
+  initTheme();
+  initLang();
+  applyI18n(state.lang);
+  initTopActions();
+
+  await loadAllAvailableModules();
+  hideAllToolPanelsInitially();
 
   try {
     const tabsMod = await import("./ui/tabs.js");
@@ -147,33 +156,19 @@ async function loadAllAvailableModules() {
       tabsMod.activateFileTab("html");
     }
   } catch {
-    // tabs.js 未存在時略過
+    // tabs.js 未載入時略過
   }
-}
-
-async function initApp() {
   hideAllToolPanelsInitially();
-  initSafeArea();
-  initTheme();
-  initLang();
-  applyI18n(state.lang);
-  initTopActions();
-
-  await loadAllAvailableModules();
 
   if (isMobileDevice()) {
     document.body.classList.add("is-mobile");
   }
   window.dispatchEvent(new CustomEvent("app:ready", {
-    detail: {
-      loaded: state.loadedModules,
-      missing: state.missingModules,
-    }
+    detail: { loaded: state.loadedModules, missing: state.missingModules }
   }));
 }
-// ======== [3/4] END ========
 
-// ======== [4/4] 啟動入口、錯誤提示與事件監聽 (完整結構) ========
+// ======== [4/4] 啟動入口與事件監聽 ========
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initApp);
 } else {
@@ -199,4 +194,3 @@ window.addEventListener("keydown", (e) => {
 });
 
 export { state };
-// ======== [4/4] END ========
