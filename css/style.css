@@ -214,3 +214,25 @@ input::placeholder, textarea::placeholder {
   }
 }
 /* ======== [3/3] END ======== */
+
+/* ======== 全域按鈕泡泡化與尺寸統一 ======== */
+button,
+.btn,
+input[type="button"],
+input[type="submit"] {
+  border-radius: 999px !important;
+  padding: 8px 16px !important;
+  font-size: 12.5px !important;
+  line-height: 1.25 !important;
+  min-height: 38px;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  button,
+  .btn {
+    min-height: 42px;
+    padding: 8px 16px !important;
+    font-size: 13px !important;
+  }
+}
+/* ======== END ======== */
