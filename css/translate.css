@@ -1,0 +1,216 @@
+/* ======== [1/3] 翻譯面板整體佈局與三語方格容器 (左大繁中、右上下英/印尼) ======== */
+#translatePanel {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--card);
+}
+
+#translatePanel.active {
+  display: flex;
+}
+
+.translate-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  grid-template-rows: 1fr;
+  gap: 10px;
+  padding: 12px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.trans-zh {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg);
+  border: 1px solid var(--card-bd);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.trans-zh:focus-within {
+  border-color: var(--pri);
+  box-shadow: 0 0 0 2px var(--pri-soft);
+}
+
+.trans-right {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 10px;
+  min-height: 0;
+  height: 100%;
+}
+
+.trans-en,
+.trans-id {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+  border: 1px solid var(--card-bd);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.trans-en:focus-within,
+.trans-id:focus-within {
+  border-color: var(--pri);
+  box-shadow: 0 0 0 2px var(--pri-soft);
+}
+
+.trans-box label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--card-bd);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  user-select: none;
+}
+/* ======== [1/3] END ======== */
+
+/* ======== [2/3] 翻譯輸入文字區、即時狀態與引擎切換工具列樣式 ======== */
+.trans-box textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  resize: none;
+  overflow-y: auto;
+  outline: none;
+}
+
+.trans-box textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.translate-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--card-bd);
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+#translateStatus {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#translateStatus[data-state="translating"] {
+  color: var(--pri);
+  font-weight: 600;
+}
+
+#translateStatus[data-state="done"] {
+  color: var(--success);
+}
+
+#translateStatus[data-state="error"] {
+  color: var(--danger);
+}
+
+#btnEngineToggle {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+#btnEngineToggle.active-onnx {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.translate-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: var(--pri);
+  border-radius: 50%;
+  animation: trans-spin 0.7s linear infinite;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+@keyframes trans-spin {
+  to { transform: rotate(360deg); }
+}
+/* ======== [2/3] END ======== */
+
+/* ======== [3/3] 翻譯下載模型提示層與手機上下排列響應式調整 ======== */
+.translate-download-box {
+  padding: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.translate-download-box .size-info {
+  color: var(--warn);
+  font-weight: 700;
+  margin: 4px 0;
+}
+
+@media (max-width: 860px) {
+  .translate-grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1.25fr 1fr;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .trans-right {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .trans-box textarea {
+    font-size: 16px; /* 避免 iPhone 聚焦放大 */
+    padding: 8px 10px;
+  }
+
+  .trans-box label {
+    padding: 4px 8px;
+  }
+
+  #btnEngineToggle {
+    min-height: 40px;
+    padding: 6px 12px;
+  }
+}
+/* ======== [3/3] END ======== */
