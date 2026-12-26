@@ -164,10 +164,20 @@ async function initApp() {
 
   hideAllToolPanelsInitially();
 
-  // 初始化完成後主動執行一次 HTML+CSS 預覽，避免右邊永遠白色
-  setTimeout(() => {
-    window.dispatchEvent(new CustomEvent("app:run-test"));
-  }, 120);
+  // 強制初始渲染：唔靠事件，直接將預設 HTML 寫入預覽 iframe
+  setTimeout(async () => {
+    try {
+      const edMod = await import("./editor/editorManager.js");
+      const bridgeMod = await import("./preview/iframeBridge.js");
+      const html = edMod.getFileContent ? edMod.getFileContent("html") : "";
+      const css = edMod.getFileContent ? edMod.getFileContent("css") : "";
+      if (bridgeMod.renderPreview) {
+        bridgeMod.renderPreview({ html, css, jsList: [] });
+      }
+    } catch (e) {
+      console.warn("初始預覽渲染失敗:", e);
+    }
+  }, 200);
 
   if (isMobileDevice()) {
     document.body.classList.add("is-mobile");
