@@ -65,7 +65,7 @@ export function setFetchPolicy(allow) {
 }
 // ======== [1/3] END ========
 
-// ======== [2/3] 組合 HTML+CSS+JS 注入與 Console/錯誤捕捉腳本 (預設禁止 fetch) ========
+// ======== [2/3] 組合 HTML+CSS+JS 注入與 Console/錯誤捕捉腳本 ========
 export function buildPreviewDocument({ html = "", css = "", jsList = [] }) {
   const bridgeScript = `
 <script>
@@ -94,10 +94,6 @@ export function buildPreviewDocument({ html = "", css = "", jsList = [] }) {
   window.onerror = function(msg, src, line, col, err){
     post("error", { message: msg, line: line, column: col, stack: err && err.stack ? err.stack : "" });
   };
-  window.addEventListener("unhandledrejection", function(e){
-    var r = e.reason;
-    post("error", { message: "UnhandledRejection: " + (r && r.message ? r.message : String(r)), stack: r && r.stack ? r.stack : "" });
-  });
 })();
 <\/script>`;
 
@@ -114,6 +110,45 @@ export function buildPreviewDocument({ html = "", css = "", jsList = [] }) {
   }
 
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><style>\n${css}\n</style>${bridgeScript}</head><body>\n${html}\n${safeJs}\n</body></html>`;
+}
+
+export function renderPreview(payload) {
+  previewIframe = document.getElementById("previewIframe");
+  if (!previewIframe) return;
+
+  const docHtml = buildPreviewDocument(payload || {});
+  previewIframe.srcdoc = docHtml;
+
+  // 後備：部分 Safari 對 srcdoc 更新慢，再用 contentDocument 寫入一次
+  setTimeout(() => {
+    try {
+      if (previewIframe.contentDocument && previewIframe.contentDocument.body &&
+          previewIframe.contentDocument.body.innerHTML.trim() === "") {
+        previewIframe.contentDocument.open();
+        previewIframe.contentDocument.write(docHtml);
+        previewIframe.contentDocument.close();
+      }
+    } catch {}
+  }, 80);
+
+  window.dispatchEvent(new CustomEvent("app:preview-rendered", {
+    detail: { bytes: docHtml.length }
+  }));
+}
+
+function bindRunTestEvent() {
+  window.addEventListener("app:run-test", () => {
+    window.dispatchEvent(new CustomEvent("app:preview-run-request"));
+  });
+}
+
+export function clearPreview() {
+  if (!previewIframe) return;
+  previewIframe.srcdoc = "<!DOCTYPE html><html><body></body></html>";
+}
+
+export function getPreviewWindow() {
+  return previewIframe ? previewIframe.contentWindow : null;
 }
 // ======== [2/3] END ========
 
