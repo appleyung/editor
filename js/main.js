@@ -1,28 +1,28 @@
-// ======== [1/4] 匯入全部已出模組與全域狀態定義 (完整結構) ========
+// ======== [1/4] 安全動態載入器與基礎狀態 (冇檔就略過，唔阻其他 JS) ========
 import { APP_CONFIG, I18N_KEYS, isMobileDevice } from "./config.js";
-import { initLayout, toggleSidePanel, closeAllMobileDrawers } from "./ui/layout.js";
-import { initTabs, activateToolTab, activateFileTab } from "./ui/tabs.js";
-import { initToast, showToast } from "./ui/toast.js";
-import { initProgress } from "./ui/progress.js";
-import { initShortcuts } from "./ui/shortcuts.js";
-import { initA11y } from "./ui/a11y.js";
-import { initEditorManager, getFileContent } from "./editor/editorManager.js";
-import { initEditorHighlight } from "./editor/highlight.js";
-import { initDrafts } from "./editor/drafts.js";
-import { initIframeBridge } from "./preview/iframeBridge.js";
-import { initDragMove } from "./preview/dragMove.js";
-import { initLayers } from "./preview/layers.js";
-import { initSyncCode } from "./preview/syncCode.js";
-import { initElementTree } from "./preview/elementTree.js";
-import { initPropsPanel } from "./preview/propsPanel.js";
-import { initSimulator } from "./runtime/simulator.js";
-import { initSnippetManager } from "./snippets/snippetManager.js";
-import { initDiagnoseManager } from "./diagnose/diagnoseManager.js";
 
 const state = {
   theme: APP_CONFIG.DEFAULT_THEME,
   lang: APP_CONFIG.DEFAULT_LANG,
+  loadedModules: [],
+  missingModules: [],
 };
+
+async function safeImport(path, initFnName, ...args) {
+  try {
+    const mod = await import(path);
+    const fn = mod[initFnName];
+    if (typeof fn === "function") {
+      fn(...args);
+      state.loadedModules.push(path);
+    }
+    return mod;
+  } catch (err) {
+    state.missingModules.push(path);
+    console.warn(`[略過未載入模組] ${path}:`, err?.message || err);
+    return null;
+  }
+}
 
 function initTheme() {
   const root = document.documentElement;
@@ -47,8 +47,7 @@ function toggleTheme() {
   localStorage.setItem("app-theme", next);
 }
 // ======== [1/4] END ========
-
-// ======== [2/4] 介面語言切換、iPhone Safe-area 與頂欄上傳/匯出/測試事件 ========
+// ======== [2/4] 介面語言、Safe-area 與頂部操作事件 (唔依賴其他模組) ========
 function initLang() {
   const sel = document.getElementById("selLang");
   if (!sel) return;
@@ -75,9 +74,7 @@ function applyI18n(lang) {
 function initSafeArea() {
   const isStandalone = window.navigator.standalone === true ||
     window.matchMedia("(display-mode: standalone)").matches;
-  if (isStandalone) {
-    document.body.classList.add("ios-standalone");
-  }
+  if (isStandalone) document.body.classList.add("ios-standalone");
 }
 
 function initTopActions() {
@@ -104,9 +101,7 @@ function initTopActions() {
     });
   }
 }
-// ======== [2/4] END ========
 
-// ======== [3/4] 隱藏未啟用工具面板與初始化全部已出模組 ========
 function hideAllToolPanelsInitially() {
   ["diagnosePanel", "translatePanel", "spreadsheetPanel", "zipPanel"].forEach((id) => {
     const el = document.getElementById(id);
@@ -116,48 +111,69 @@ function hideAllToolPanelsInitially() {
     el.classList.remove("mobile-open");
   });
 }
+// ======== [2/4] END ========
 
-function initAllModules() {
-  initToast();
-  initProgress();
-  initA11y();
-  initLayout();
-  initTabs();
-  initShortcuts();
-  initEditorManager();
-  initEditorHighlight();
-  initDrafts();
-  initIframeBridge();
-  initDragMove();
-  initLayers();
-  initSyncCode();
-  initElementTree();
-  initPropsPanel();
-  initSimulator();
-  initSnippetManager();
-  initDiagnoseManager();
+// ======== [3/4] 動態載入所有已存在模組 (缺檔自動略過，不中斷其他功能) ========
+async function loadAllAvailableModules() {
+  const tasks = [
+    safeImport("./ui/toast.js", "initToast"),
+    safeImport("./ui/progress.js", "initProgress"),
+    safeImport("./ui/a11y.js", "initA11y"),
+    safeImport("./ui/layout.js", "initLayout"),
+    safeImport("./ui/tabs.js", "initTabs"),
+    safeImport("./ui/shortcuts.js", "initShortcuts"),
+    safeImport("./editor/editorManager.js", "initEditorManager"),
+    safeImport("./editor/highlight.js", "initEditorHighlight"),
+    safeImport("./editor/drafts.js", "initDrafts"),
+    safeImport("./preview/iframeBridge.js", "initIframeBridge"),
+    safeImport("./preview/dragMove.js", "initDragMove"),
+    safeImport("./preview/layers.js", "initLayers"),
+    safeImport("./preview/syncCode.js", "initSyncCode"),
+    safeImport("./preview/elementTree.js", "initElementTree"),
+    safeImport("./preview/propsPanel.js", "initPropsPanel"),
+    safeImport("./runtime/simulator.js", "initSimulator"),
+    safeImport("./snippets/snippetManager.js", "initSnippetManager"),
+    safeImport("./diagnose/diagnoseManager.js", "initDiagnoseManager"),
+  ];
+
+  await Promise.allSettled(tasks);
+
+  try {
+    const tabsMod = await import("./ui/tabs.js");
+    if (typeof tabsMod.activateToolTab === "function") {
+      tabsMod.activateToolTab("html");
+    }
+    if (typeof tabsMod.activateFileTab === "function") {
+      tabsMod.activateFileTab("html");
+    }
+  } catch {
+    // tabs.js 未存在時略過
+  }
 }
 
-function initApp() {
+async function initApp() {
   hideAllToolPanelsInitially();
   initSafeArea();
   initTheme();
   initLang();
   applyI18n(state.lang);
   initTopActions();
-  initAllModules();
 
-  activateToolTab("html");
-  activateFileTab("html");
+  await loadAllAvailableModules();
 
   if (isMobileDevice()) {
     document.body.classList.add("is-mobile");
   }
-  window.dispatchEvent(new CustomEvent("app:ready"));
+  window.dispatchEvent(new CustomEvent("app:ready", {
+    detail: {
+      loaded: state.loadedModules,
+      missing: state.missingModules,
+    }
+  }));
 }
 // ======== [3/4] END ========
 
-// ======== [4/4] DOM 載入判斷、啟動主入口與狀態匯出 (完整結構) ========
+// ======== [4/4] 啟動入口、錯誤提示與事件監聽 (完整結構) ========
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initApp);
 } else {
@@ -167,7 +183,7 @@ if (document.readyState === "loading") {
 window.addEventListener("app:files-upload", (e) => {
   const files = e.detail?.files || [];
   if (files.length === 0) return;
-  showToast(`已選取 ${files.length} 個檔案（上傳模組待接入）`, "info");
+  console.info(`已選取 ${files.length} 個檔案`);
 });
 
 window.addEventListener("app:export-request", () => {
@@ -176,7 +192,9 @@ window.addEventListener("app:export-request", () => {
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    closeAllMobileDrawers();
+    document.querySelectorAll(".side-panel.mobile-open").forEach((el) => {
+      el.classList.remove("mobile-open");
+    });
   }
 });
 
