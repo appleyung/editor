@@ -13,7 +13,7 @@
   z-index: var(--z-sticky);
 }
 .logo {
-  font-size: var(--fs-md);
+  font-size: 14px;
   font-weight: 800;
   color: var(--text);
   white-space: nowrap;
@@ -22,9 +22,9 @@
 .logo span {
   background: var(--pri-soft);
   color: var(--pri);
-  font-size: var(--fs-xs);
-  padding: 2px 6px;
-  border-radius: var(--radius-xs);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
   font-weight: 700;
 }
 .top-actions {
@@ -41,16 +41,16 @@
 .top-actions select {
   white-space: nowrap;
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 4px 8px;
+  border-radius: 999px;
+  padding: 6px 12px;
   font-size: 12px;
   line-height: 1.2;
 }
 .tool-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 8px 10px;
   background: var(--bg);
   border-bottom: 1px solid var(--card-bd);
   overflow-x: auto;
@@ -62,13 +62,10 @@
 .tool-tab {
   white-space: nowrap;
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--card);
-  color: var(--text-secondary);
-  border: 1px solid var(--card-bd);
+  border-radius: 999px;
+  padding: 8px 16px;
   font-size: 12px;
+  font-weight: 600;
 }
 .tool-tab.active {
   background: var(--pri);
@@ -76,6 +73,7 @@
   border-color: var(--pri);
   font-weight: 700;
 }
+/* ======== [1/5] END ======== */
 
 /* ======== [2/5] 工作區與編輯器／預覽框架 ======== */
 .workspace {
