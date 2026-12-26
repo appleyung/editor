@@ -1,4 +1,4 @@
-// ======== [1/4] 編輯器管理器狀態、檔案映射與初始化 (預設 CodeMirror 6、保留多檔內容) ========
+// ======== [1/4] 編輯器管理器狀態、檔案映射與初始化 ========
 import { APP_CONFIG, VENDOR_PATHS } from "../config.js";
 import { showToast } from "../ui/toast.js";
 import { confirmRiskModal } from "../ui/modal.js";
@@ -13,7 +13,7 @@ const fileBuffers = {
 };
 
 const editorState = {
-  engine: APP_CONFIG.EDITOR.DEFAULT_ENGINE, // "codemirror" | "monaco"
+  engine: APP_CONFIG.EDITOR.DEFAULT_ENGINE,
   activeFile: "html",
   instance: null,
   monacoLoaded: false,
@@ -50,11 +50,9 @@ export function getEditorEngine() {
 }
 // ======== [1/4] END ========
 
-// ======== [2/4] CodeMirror 6 掛載（含本地 vendor 預留與輕量 fallback textarea 機制） ========
+// ======== [2/4] CodeMirror 6 掛載（含輕量 fallback textarea 機制） ========
 function mountCodeMirrorFallback(container) {
   container.innerHTML = "";
-
-  // 若本地 vendor/codemirror 已載入全域 CM6，則使用 CM6；否則用輕量 fallback 確保初稿可用
   if (window.CodeMirror6 && typeof window.CodeMirror6.EditorView === "function") {
     try {
       const { EditorView, basicSetup } = window.CodeMirror6;
@@ -62,14 +60,6 @@ function mountCodeMirrorFallback(container) {
         doc: fileBuffers[editorState.activeFile],
         extensions: [basicSetup],
         parent: container,
-        dispatchTransactions(trs, view) {
-          view.update(trs);
-          const text = view.state.doc.toString();
-          fileBuffers[editorState.activeFile] = text;
-          window.dispatchEvent(new CustomEvent("app:editor-change", {
-            detail: { file: editorState.activeFile, content: text }
-          }));
-        },
       });
       editorState.instance = {
         engine: "codemirror",
@@ -113,7 +103,8 @@ function mountCodeMirrorFallback(container) {
   };
 }
 // ======== [2/4] END ========
-// ======== [3/4] 卸載與切換引擎邏輯（載入 Monaco 前卸載 CodeMirror，釋放記憶體） ========
+
+// ======== [3/4] 卸載與切換引擎邏輯 ========
 function unmountCurrentEditor() {
   if (editorState.instance?.destroy) {
     try { editorState.instance.destroy(); } catch {}
@@ -165,7 +156,8 @@ export function switchEditorEngine(targetEngine) {
   }
 }
 // ======== [3/4] END ========
-// ======== [4/4] Monaco 預留掛載、檔案切換同步與工具列事件（格式化/診斷/測試） ========
+
+// ======== [4/4] Monaco 預留掛載、檔案切換同步與工具列事件 ========
 function mountMonacoPlaceholder() {
   const container = document.getElementById("editorContainer");
   if (!container) return;
@@ -191,7 +183,6 @@ function mountMonacoPlaceholder() {
     };
     return;
   }
-  // 未載入 vendor/monaco 時先用 textarea 頂住
   mountCodeMirrorFallback(container);
 }
 
@@ -228,6 +219,14 @@ function bindToolbarActions() {
       window.dispatchEvent(new CustomEvent("app:diagnose-request", {
         detail: { file: editorState.activeFile, content: getFileContent() }
       }));
+      const panel = document.getElementById("diagnosePanel");
+      if (panel) panel.classList.add("active");
+    });
+  }
+  const btnRunTest = document.getElementById("btnRunTest");
+  if (btnRunTest) {
+    btnRunTest.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("app:run-test"));
     });
   }
 }
