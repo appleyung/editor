@@ -57,7 +57,22 @@ export function activateToolTab(toolId) {
 
   syncVisibleToolPanels(toolId);
   window.dispatchEvent(new CustomEvent("app:tool-change", { detail: { tool: toolId } }));
-  window.dispatchEvent(new CustomEvent("app:active-tool-changed", { detail: { tool: toolId } }));
+
+  // 工具切換時自動連動對應檔案分頁
+  const toolToFile = {
+    html: "html",
+    python: "py",
+    cmdbat: "html",
+    powershell: "html",
+    swift: "html",
+    csharp: "html",
+    cpp: "html",
+    rust: "html",
+    dll: "html",
+  };
+  if (toolToFile[toolId]) {
+    activateFileTab(toolToFile[toolId]);
+  }
 }
 
 function bindFileTabs() {
@@ -83,6 +98,7 @@ export function activateFileTab(fileId) {
 
   window.dispatchEvent(new CustomEvent("app:file-change", { detail: { file: fileId } }));
 }
+// ======== [2/3] END ========
 
 // ======== [3/3] 鍵盤導航、快捷鍵切換分頁與未儲存標記管理 ========
 function bindTabKeyboard() {
