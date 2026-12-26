@@ -1,4 +1,4 @@
-// ======== [1/3] Iframe 橋接初始化、Sandbox 安全設定與 Fetch 攔截控制 ========
+// ======== [1/3] Iframe 橋接初始化與 Sandbox 設定 ========
 import { APP_CONFIG } from "../config.js";
 
 let previewIframe = null;
@@ -6,20 +6,12 @@ let allowFetch = APP_CONFIG.PREVIEW_LAYOUT.ALLOW_FETCH_DEFAULT;
 
 export function initIframeBridge() {
   previewIframe = document.getElementById("previewIframe");
-  if (!previewIframe) {
-    console.warn("搵唔到 #previewIframe");
-    return;
-  }
+  if (!previewIframe) return;
 
   previewIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
   bindIframeMessages();
   bindFetchToggle();
   bindRunTestEvent();
-
-  // 確保 iframe 載入完成後有初始內容
-  previewIframe.addEventListener("load", () => {
-    console.info("預覽 iframe 已載入");
-  });
 }
 
 function bindIframeMessages() {
@@ -28,7 +20,6 @@ function bindIframeMessages() {
     if (!iframe || event.source !== iframe.contentWindow) return;
     const data = event.data;
     if (!data || typeof data !== "object") return;
-
     if (data.type === "console") {
       window.dispatchEvent(new CustomEvent("app:preview-console", {
         detail: { level: data.level, args: data.args, timestamp: Date.now() }
@@ -48,16 +39,11 @@ function bindFetchToggle() {
   chk.checked = allowFetch;
   chk.addEventListener("change", () => {
     allowFetch = chk.checked;
-    window.dispatchEvent(new CustomEvent("app:fetch-policy-change", {
-      detail: { allowFetch }
-    }));
+    window.dispatchEvent(new CustomEvent("app:fetch-policy-change", { detail: { allowFetch } }));
   });
 }
 
-export function getFetchPolicy() {
-  return allowFetch;
-}
-
+export function getFetchPolicy() { return allowFetch; }
 export function setFetchPolicy(allow) {
   allowFetch = Boolean(allow);
   const chk = document.getElementById("chkAllowFetch");
@@ -74,7 +60,7 @@ export function buildPreviewDocument({ html = "", css = "", jsList = [] }) {
   var origFetch = window.fetch;
   if (!ALLOW_FETCH && origFetch) {
     window.fetch = function() {
-      return Promise.reject(new Error("fetch 已被禁止，請先於預覽工具列允許 fetch"));
+      return Promise.reject(new Error("fetch 已被禁止"));
     };
   }
   function post(type, payload) {
@@ -119,7 +105,6 @@ export function renderPreview(payload) {
   const docHtml = buildPreviewDocument(payload || {});
   previewIframe.srcdoc = docHtml;
 
-  // 後備：部分 Safari 對 srcdoc 更新慢，再用 contentDocument 寫入一次
   setTimeout(() => {
     try {
       if (previewIframe.contentDocument && previewIframe.contentDocument.body &&
@@ -131,9 +116,7 @@ export function renderPreview(payload) {
     } catch {}
   }, 80);
 
-  window.dispatchEvent(new CustomEvent("app:preview-rendered", {
-    detail: { bytes: docHtml.length }
-  }));
+  window.dispatchEvent(new CustomEvent("app:preview-rendered", { detail: { bytes: docHtml.length } }));
 }
 
 function bindRunTestEvent() {
@@ -152,31 +135,8 @@ export function getPreviewWindow() {
 }
 // ======== [2/3] END ========
 
-// ======== [3/3] 渲染預覽文件、清理與對外事件派發 (完整結構) ========
-export function renderPreview(payload) {
-  if (!previewIframe) previewIframe = document.getElementById("previewIframe");
-  if (!previewIframe) return;
-
-  const docHtml = buildPreviewDocument(payload);
-  previewIframe.srcdoc = docHtml;
-
-  window.dispatchEvent(new CustomEvent("app:preview-rendered", {
-    detail: { bytes: docHtml.length }
-  }));
-}
-
-function bindRunTestEvent() {
-  window.addEventListener("app:run-test", () => {
-    window.dispatchEvent(new CustomEvent("app:preview-run-request"));
-  });
-}
-
-export function clearPreview() {
-  if (!previewIframe) return;
-  previewIframe.srcdoc = "<!DOCTYPE html><html><body></body></html>";
-}
-
-export function getPreviewWindow() {
-  return previewIframe ? previewIframe.contentWindow : null;
+// ======== [3/3] 狀態查詢與事件輔助 ========
+export function isPreviewReady() {
+  return Boolean(previewIframe && previewIframe.srcdoc);
 }
 // ======== [3/3] END ========
