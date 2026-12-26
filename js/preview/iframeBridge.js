@@ -1,4 +1,4 @@
-// ======== [1/3] Iframe 橋接初始化、Sandbox 安全設定與 Fetch 攔截控制 (預設禁止 fetch) ========
+// ======== [1/3] Iframe 橋接初始化、Sandbox 安全設定與 Fetch 攔截控制 ========
 import { APP_CONFIG } from "../config.js";
 
 let previewIframe = null;
@@ -6,17 +6,26 @@ let allowFetch = APP_CONFIG.PREVIEW_LAYOUT.ALLOW_FETCH_DEFAULT;
 
 export function initIframeBridge() {
   previewIframe = document.getElementById("previewIframe");
-  if (!previewIframe) return;
+  if (!previewIframe) {
+    console.warn("搵唔到 #previewIframe");
+    return;
+  }
 
-  previewIframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  previewIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
   bindIframeMessages();
   bindFetchToggle();
   bindRunTestEvent();
+
+  // 確保 iframe 載入完成後有初始內容
+  previewIframe.addEventListener("load", () => {
+    console.info("預覽 iframe 已載入");
+  });
 }
 
 function bindIframeMessages() {
   window.addEventListener("message", (event) => {
-    if (!previewIframe || event.source !== previewIframe.contentWindow) return;
+    const iframe = document.getElementById("previewIframe");
+    if (!iframe || event.source !== iframe.contentWindow) return;
     const data = event.data;
     if (!data || typeof data !== "object") return;
 
