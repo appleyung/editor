@@ -155,7 +155,7 @@
 }
 /* ======== [2/3] END ======== */
 
-/* ======== [3/3] 手機底部抽屜模式與快捷展開提示樣式 ======== */
+/* ======== [3/3] 手機底部抽屜與自訂 Snippet 泡泡按鈕 ======== */
 @media (max-width: 860px) {
   #snippetPanel.mobile-open {
     position: fixed;
@@ -163,12 +163,11 @@
     right: var(--safe-right);
     bottom: var(--safe-bottom);
     width: auto;
-    max-height: 55dvh;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    max-height: 68dvh;
+    border-radius: 20px 20px 0 0;
     z-index: var(--z-panel);
     box-shadow: var(--shadow-lg);
   }
-
   #snippetPanel.mobile-open::before {
     content: "";
     display: block;
@@ -179,50 +178,23 @@
     margin: 8px auto 4px;
     flex-shrink: 0;
   }
-
-  #snippetPanel.mobile-open .snippet-category-body {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .snippet-item {
-    min-height: 36px;
-    font-size: 11px;
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
   }
-
   .snippet-search input,
   .snippet-param-form input,
   .snippet-custom-add input {
+    border-radius: 999px;
+    padding: 8px 14px;
     font-size: 16px;
   }
-}
-
-/* 快捷展開提示 */
-.snippet-hint {
-  position: fixed;
-  bottom: calc(var(--safe-bottom) + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--bg-elevated);
-  border: 1px solid var(--pri);
-  color: var(--text);
-  padding: 6px 12px;
-  border-radius: var(--radius-pill);
-  font-size: var(--fs-xs);
-  z-index: var(--z-popover);
-  box-shadow: var(--shadow-md);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--tr-fast);
-}
-
-.snippet-hint.show {
-  opacity: 1;
-}
-
-.snippet-empty {
-  padding: 16px;
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--fs-xs);
+  .snippet-custom-add button {
+    border-radius: 999px;
+    min-height: 40px;
+    padding: 6px 14px;
+  }
 }
 /* ======== [3/3] END ======== */
