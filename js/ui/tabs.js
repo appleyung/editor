@@ -34,6 +34,7 @@ export function getTabState() {
   };
 }
 
+
 // ======== [2/3] 工具分頁與檔案分頁點擊切換邏輯 ========
 function bindToolTabs() {
   const toolTabs = document.querySelectorAll(".tool-tab");
@@ -58,7 +59,6 @@ export function activateToolTab(toolId) {
   syncVisibleToolPanels(toolId);
   window.dispatchEvent(new CustomEvent("app:tool-change", { detail: { tool: toolId } }));
 
-  // 工具切換時自動連動對應檔案分頁
   const toolToFile = {
     html: "html",
     python: "py",
@@ -72,6 +72,9 @@ export function activateToolTab(toolId) {
   };
   if (toolToFile[toolId]) {
     activateFileTab(toolToFile[toolId]);
+  }
+  if (toolId === "html") {
+    window.dispatchEvent(new CustomEvent("app:preview-run-request"));
   }
 }
 
