@@ -216,11 +216,14 @@ function bindToolbarActions() {
   const btnDiagnose = document.getElementById("btnDiagnose");
   if (btnDiagnose) {
     btnDiagnose.addEventListener("click", () => {
+      const panel = document.getElementById("diagnosePanel");
+      if (panel) {
+        const isOpen = panel.classList.toggle("active");
+        btnDiagnose.textContent = isOpen ? "收起診斷" : "診斷";
+      }
       window.dispatchEvent(new CustomEvent("app:diagnose-request", {
         detail: { file: editorState.activeFile, content: getFileContent() }
       }));
-      const panel = document.getElementById("diagnosePanel");
-      if (panel) panel.classList.add("active");
     });
   }
   const btnRunTest = document.getElementById("btnRunTest");
