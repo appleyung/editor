@@ -1,5 +1,4 @@
-// ======== [1/3] 分頁模組狀態定義與初始化入口 (工具分頁與編輯器檔案分頁統一管理) ========
-import { APP_CONFIG } from "../config.js";
+// ======== [1/3] 分頁模組狀態定義與初始化入口 ========
 import { syncVisibleToolPanels } from "./layout.js";
 
 const tabState = {
@@ -21,7 +20,6 @@ export function initTabs() {
 function collectTabOrders() {
   const toolTabs = Array.from(document.querySelectorAll(".tool-tab"));
   tabState.toolOrder = toolTabs.map((t) => t.dataset.tool).filter(Boolean);
-
   const fileTabs = Array.from(document.querySelectorAll(".file-tab"));
   if (fileTabs.length > 0) {
     tabState.fileOrder = fileTabs.map((t) => t.dataset.file).filter(Boolean);
@@ -35,9 +33,8 @@ export function getTabState() {
     dirtyFiles: Array.from(tabState.dirtyFiles),
   };
 }
-// ======== [1/3] END ========
 
-// ======== [2/3] 工具分頁與檔案分頁點擊切換邏輯 (同步 aria-selected、面板顯示與事件派發) ========
+// ======== [2/3] 工具分頁與檔案分頁點擊切換邏輯 ========
 function bindToolTabs() {
   const toolTabs = document.querySelectorAll(".tool-tab");
   toolTabs.forEach((tab) => {
@@ -59,9 +56,8 @@ export function activateToolTab(toolId) {
   });
 
   syncVisibleToolPanels(toolId);
-  window.dispatchEvent(new CustomEvent("app:tool-change", {
-    detail: { tool: toolId }
-  }));
+  window.dispatchEvent(new CustomEvent("app:tool-change", { detail: { tool: toolId } }));
+  window.dispatchEvent(new CustomEvent("app:active-tool-changed", { detail: { tool: toolId } }));
 }
 
 function bindFileTabs() {
@@ -85,13 +81,10 @@ export function activateFileTab(fileId) {
     updateDirtyIndicator(t, tabState.dirtyFiles.has(t.dataset.file));
   });
 
-  window.dispatchEvent(new CustomEvent("app:file-change", {
-    detail: { file: fileId }
-  }));
+  window.dispatchEvent(new CustomEvent("app:file-change", { detail: { file: fileId } }));
 }
-// ======== [2/3] END ========
 
-// ======== [3/3] 鍵盤導航、快捷鍵切換分頁與未儲存標記管理 (WCAG AA 無障礙 + Ctrl/Cmd+1..9/W) ========
+// ======== [3/3] 鍵盤導航、快捷鍵切換分頁與未儲存標記管理 ========
 function bindTabKeyboard() {
   const groups = [document.querySelectorAll(".tool-tab"), document.querySelectorAll(".file-tab")];
   groups.forEach((tabs) => {
@@ -134,11 +127,8 @@ function bindTabShortcuts() {
 }
 
 export function markFileDirty(fileId, isDirty) {
-  if (isDirty) {
-    tabState.dirtyFiles.add(fileId);
-  } else {
-    tabState.dirtyFiles.delete(fileId);
-  }
+  if (isDirty) tabState.dirtyFiles.add(fileId);
+  else tabState.dirtyFiles.delete(fileId);
   const tab = document.querySelector(`.file-tab[data-file="${fileId}"]`);
   if (tab) updateDirtyIndicator(tab, isDirty);
 }
@@ -148,4 +138,3 @@ function updateDirtyIndicator(tabEl, dirty) {
   tabEl.dataset.baseName = baseName;
   tabEl.textContent = dirty ? `*${baseName}` : baseName;
 }
-// ======== [3/3] END ========
