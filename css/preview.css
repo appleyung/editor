@@ -1,0 +1,243 @@
+/* ======== [1/3] 預覽容器、Iframe 縮放與響應式寬度切換 ======== */
+#previewContainer {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: var(--bg);
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  touch-action: pan-x pan-y;
+}
+
+#previewIframe {
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  border: 1px solid var(--card-bd);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  transform-origin: top center;
+  transition: width var(--tr-fast), transform var(--tr-fast);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 響應式預覽：手機尺寸模擬 */
+#previewContainer.mobile-view #previewIframe {
+  width: 402px;
+  max-width: 100%;
+  height: 874px;
+  max-height: 100%;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+}
+
+/* 縮放控制 */
+#previewContainer[data-zoom="75"] #previewIframe {
+  transform: scale(0.75);
+}
+
+#previewContainer[data-zoom="90"] #previewIframe {
+  transform: scale(0.9);
+}
+
+#previewContainer[data-zoom="100"] #previewIframe {
+  transform: scale(1);
+}
+
+#previewContainer[data-zoom="125"] #previewIframe {
+  transform: scale(1.25);
+}
+
+/* 模擬測試載入遮罩 */
+#previewContainer.loading::after {
+  content: "載入預覽中...";
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 25, 0.65);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-sm);
+  z-index: 20;
+}
+
+.preview-container iframe {
+  display: block;
+}
+
+.preview-toolbar select {
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: var(--fs-xs);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+}
+/* ======== [1/3] END ======== */
+
+```css
+/* ======== [2/3] 可視化編輯覆蓋層、元素選中高亮與 0–4 層級標籤 ======== */
+.ve-overlay-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.ve-element-box {
+  position: absolute;
+  border: 1.5px dashed var(--pri);
+  pointer-events: auto;
+  cursor: move;
+  transition: border-color var(--tr-fast), box-shadow var(--tr-fast);
+}
+
+.ve-element-box:hover {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.ve-element-box.selected {
+  border-style: solid;
+  border-color: var(--pri);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+  z-index: 40;
+}
+
+.ve-element-box.locked {
+  cursor: not-allowed;
+  border-color: var(--warn);
+  opacity: 0.75;
+}
+
+.ve-element-box.hidden-el {
+  border-color: var(--muted);
+  opacity: 0.4;
+}
+
+.ve-layer-badge {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  background: var(--pri);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ve-resize-handle {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: var(--pri);
+  border: 1px solid #ffffff;
+  border-radius: 2px;
+  cursor: nwse-resize;
+  pointer-events: auto;
+}
+
+.ve-multi-box {
+  position: absolute;
+  border: 1px solid #60a5fa;
+  background: rgba(59, 130, 246, 0.12);
+  pointer-events: none;
+  z-index: 50;
+}
+/* ======== [2/3] END ======== */
+
+/* ======== [3/3] 5px/10px 格線背景、磁吸對齊輔助線與手機觸控調整 ======== */
+.ve-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: var(--grid-step-md) var(--grid-step-md);
+}
+
+.ve-grid-bg.grid-5 {
+  background-size: var(--grid-step-sm) var(--grid-step-sm);
+}
+
+.ve-grid-bg.grid-10 {
+  background-size: var(--grid-step-md) var(--grid-step-md);
+}
+
+/* 拖動磁吸對齊輔助線 */
+.ve-snap-line {
+  position: absolute;
+  background: #f43f5e;
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0.9;
+}
+
+.ve-snap-line.vertical {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.ve-snap-line.horizontal {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+/* 拖動中狀態 */
+.ve-element-box.dragging {
+  opacity: 0.85;
+  cursor: grabbing;
+  transition: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* 鎖定 / 隱藏圖示提示 */
+.ve-element-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ve-element-box.locked::after {
+  content: "🔒";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  #previewContainer {
+    padding: 6px;
+  }
+
+  #previewContainer.mobile-view #previewIframe {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+  }
+
+  .ve-resize-handle {
+    width: 16px;
+    height: 16px;
+    right: -8px;
+    bottom: -8px;
+  }
+
+  .ve-layer-badge {
+    font-size: 9px;
+    padding: 1px 4px;
+  }
+}
+/* ======== [3/3] END ======== */
