@@ -174,8 +174,19 @@ export async function runStaticAnalysis(langId, fileId, content) {
 }
 
 async function invokeLanguageAnalyzer(langId, fileId, content) {
+  if (langId === "html") {
+    const mod = await import("./htmlJs.js");
+    if (typeof mod.analyzeAllHtmlCssJs === "function") {
+      const edMod = await import("../editor/editorManager.js");
+      return mod.analyzeAllHtmlCssJs(
+        content,
+        edMod.getFileContent("css"),
+        [edMod.getFileContent("js1"), edMod.getFileContent("js2"), edMod.getFileContent("js3")]
+      );
+    }
+    return mod.analyzeHtmlCssJs(content);
+  }
   const map = {
-    html: () => import("./htmlJs.js").then((m) => m.analyzeHtmlCssJs(content)),
     python: () => import("./python.js").then((m) => m.analyzePython(content)),
     cmdbat: () => import("./cmdBat.js").then((m) => m.analyzeCmdBat(content)),
     powershell: () => import("./powershell.js").then((m) => m.analyzePowerShell(content)),
@@ -185,7 +196,7 @@ async function invokeLanguageAnalyzer(langId, fileId, content) {
     rust: () => import("./rust.js").then((m) => m.analyzeRust(content)),
     dll: () => import("./dll.js").then((m) => m.analyzeDll(content, fileId)),
   };
-  const runner = map[langId] || map.html;
+  const runner = map[langId] || (() => import("./htmlJs.js").then((m) => m.analyzeHtmlCssJs(content)));
   return await runner();
 }
 // ======== [3/4] END ========
