@@ -1,11 +1,27 @@
-// ======== [1/4] 入口初始化、主題與介面語言設定 (跟系統深淺色 + Safe-area 標記) ========
+// ======== [1/4] 匯入全部已出模組與全域狀態定義 (完整結構) ========
 import { APP_CONFIG, I18N_KEYS, isMobileDevice } from "./config.js";
+import { initLayout, toggleSidePanel, closeAllMobileDrawers } from "./ui/layout.js";
+import { initTabs, activateToolTab, activateFileTab } from "./ui/tabs.js";
+import { initToast, showToast } from "./ui/toast.js";
+import { initProgress } from "./ui/progress.js";
+import { initShortcuts } from "./ui/shortcuts.js";
+import { initA11y } from "./ui/a11y.js";
+import { initEditorManager, getFileContent } from "./editor/editorManager.js";
+import { initEditorHighlight } from "./editor/highlight.js";
+import { initDrafts } from "./editor/drafts.js";
+import { initIframeBridge } from "./preview/iframeBridge.js";
+import { initDragMove } from "./preview/dragMove.js";
+import { initLayers } from "./preview/layers.js";
+import { initSyncCode } from "./preview/syncCode.js";
+import { initElementTree } from "./preview/elementTree.js";
+import { initPropsPanel } from "./preview/propsPanel.js";
+import { initSimulator } from "./runtime/simulator.js";
+import { initSnippetManager } from "./snippets/snippetManager.js";
+import { initDiagnoseManager } from "./diagnose/diagnoseManager.js";
 
 const state = {
   theme: APP_CONFIG.DEFAULT_THEME,
   lang: APP_CONFIG.DEFAULT_LANG,
-  activeTool: "html",
-  activeFile: "html",
 };
 
 function initTheme() {
@@ -18,9 +34,7 @@ function initTheme() {
     root.removeAttribute("data-theme");
   }
   const btn = document.getElementById("btnTheme");
-  if (btn) {
-    btn.addEventListener("click", toggleTheme);
-  }
+  if (btn) btn.addEventListener("click", toggleTheme);
 }
 
 function toggleTheme() {
@@ -32,7 +46,9 @@ function toggleTheme() {
   root.setAttribute("data-theme", next);
   localStorage.setItem("app-theme", next);
 }
+// ======== [1/4] END ========
 
+// ======== [2/4] 介面語言切換、iPhone Safe-area 與頂欄上傳/匯出/測試事件 ========
 function initLang() {
   const sel = document.getElementById("selLang");
   if (!sel) return;
@@ -55,9 +71,7 @@ function applyI18n(lang) {
   if (btnUpload) btnUpload.textContent = dict.upload;
   if (btnExport) btnExport.textContent = dict.exportBtn;
 }
-// ======== [1/4] END ========
 
-// ======== [2/4] 手機 Safe-area 標記與工具分頁切換邏輯 (12 個工具區塊顯示控制) ========
 function initSafeArea() {
   const isStandalone = window.navigator.standalone === true ||
     window.matchMedia("(display-mode: standalone)").matches;
@@ -66,85 +80,6 @@ function initSafeArea() {
   }
 }
 
-function initToolTabs() {
-  const tabs = document.querySelectorAll(".tool-tab");
-  const workspace = document.getElementById("mainWorkspace");
-  const panels = {
-    diagnose: document.getElementById("diagnosePanel"),
-    translate: document.getElementById("translatePanel"),
-    spreadsheet: document.getElementById("spreadsheetPanel"),
-    zip: document.getElementById("zipPanel"),
-  };
-
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const tool = tab.dataset.tool;
-      state.activeTool = tool;
-      tabs.forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle("active", active);
-        t.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      if (workspace) {
-        workspace.style.display = (tool === "html" || tool === "python" || tool === "cmdbat" ||
-          tool === "powershell" || tool === "swift" || tool === "csharp" ||
-          tool === "cpp" || tool === "rust" || tool === "dll") ? "" : "none";
-      }
-      Object.entries(panels).forEach(([key, el]) => {
-        if (el) el.classList.toggle("active", key === tool);
-      });
-    });
-  });
-}
-// ======== [2/4] END ========
-
-// ======== [3/4] 檔案分頁切換與快捷鍵一覽提示初始化 (2 秒 Toast 與鍵盤綁定) ========
-function initFileTabs() {
-  const tabs = document.querySelectorAll(".file-tab");
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const file = tab.dataset.file;
-      state.activeFile = file;
-      tabs.forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle("active", active);
-        t.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      window.dispatchEvent(new CustomEvent("app:file-change", { detail: { file } }));
-    });
-  });
-}
-
-function initShortcuts() {
-  const btn = document.getElementById("btnShortcuts");
-  const toast = document.getElementById("shortcutToast");
-  let timer = null;
-
-  const showToast = () => {
-    if (!toast) return;
-    toast.textContent = "快捷鍵：S 匯出、O 開啟、F 搜尋、H 取代、B 格式化、F5 測試";
-    toast.classList.add("show");
-    clearTimeout(timer);
-    timer = setTimeout(() => toast.classList.remove("show"), APP_CONFIG.LIMITS.SHORTCUT_TOAST_MS);
-  };
-
-  if (btn) btn.addEventListener("click", showToast);
-
-  window.addEventListener("keydown", (e) => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
-      e.preventDefault();
-      showToast();
-    }
-    if (e.key === "F5") {
-      e.preventDefault();
-      window.dispatchEvent(new CustomEvent("app:run-test"));
-    }
-  });
-}
-// ======== [3/4] END ========
-
-// ======== [4/4] 上傳／匯出／模擬測試事件掛載與主初始化入口 (啟動流程) ========
 function initTopActions() {
   const btnUpload = document.getElementById("btnUpload");
   const hiddenInput = document.getElementById("hiddenFileInput");
@@ -169,27 +104,81 @@ function initTopActions() {
     });
   }
 }
+// ======== [2/4] END ========
+
+// ======== [3/4] 隱藏未啟用工具面板與初始化全部已出模組 ========
+function hideAllToolPanelsInitially() {
+  ["diagnosePanel", "translatePanel", "spreadsheetPanel", "zipPanel"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("active");
+  });
+  document.querySelectorAll(".side-panel").forEach((el) => {
+    el.classList.remove("mobile-open");
+  });
+}
+
+function initAllModules() {
+  initToast();
+  initProgress();
+  initA11y();
+  initLayout();
+  initTabs();
+  initShortcuts();
+  initEditorManager();
+  initEditorHighlight();
+  initDrafts();
+  initIframeBridge();
+  initDragMove();
+  initLayers();
+  initSyncCode();
+  initElementTree();
+  initPropsPanel();
+  initSimulator();
+  initSnippetManager();
+  initDiagnoseManager();
+}
 
 function initApp() {
+  hideAllToolPanelsInitially();
   initSafeArea();
   initTheme();
   initLang();
   applyI18n(state.lang);
-  initToolTabs();
-  initFileTabs();
-  initShortcuts();
   initTopActions();
+  initAllModules();
+
+  activateToolTab("html");
+  activateFileTab("html");
+
   if (isMobileDevice()) {
     document.body.classList.add("is-mobile");
   }
   window.dispatchEvent(new CustomEvent("app:ready"));
 }
+// ======== [3/4] END ========
 
+// ======== [4/4] DOM 載入判斷、啟動主入口與狀態匯出 (完整結構) ========
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", initApp);
 } else {
   initApp();
 }
+
+window.addEventListener("app:files-upload", (e) => {
+  const files = e.detail?.files || [];
+  if (files.length === 0) return;
+  showToast(`已選取 ${files.length} 個檔案（上傳模組待接入）`, "info");
+});
+
+window.addEventListener("app:export-request", () => {
+  window.dispatchEvent(new CustomEvent("app:open-export-panel"));
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeAllMobileDrawers();
+  }
+});
 
 export { state };
 // ======== [4/4] END ========
