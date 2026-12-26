@@ -1,4 +1,4 @@
-// ======== [1/4] Snippet 管理器初始化、分類渲染與自訂 Snippet 讀寫 (localStorage) ========
+// ======== [1/4] Snippet 管理器初始化、分類渲染與自訂 Snippet 讀寫 ========
 import {
   HTML_SNIPPETS,
   HTML_MEDIA_MORE,
@@ -9,7 +9,6 @@ import {
 } from "./snippetData.js";
 import { getFileContent } from "../editor/editorManager.js";
 import { showToast } from "../ui/toast.js";
-import { toggleSidePanel } from "../ui/layout.js";
 
 const CUSTOM_SNIPPETS_KEY = "webide_custom_snippets_v1";
 
@@ -18,6 +17,68 @@ export function initSnippetManager() {
   bindSnippetSearch();
   bindCustomSnippetAdd();
   bindQuickShortcutExpand();
+  bindDrawerResize();
+}
+
+function bindDrawerResize() {
+  const panel = document.getElementById("snippetPanel");
+  if (!panel) return;
+
+  let startY = 0;
+  let startHeight = 0;
+  let dragging = false;
+
+  const onStart = (clientY) => {
+    if (!panel.classList.contains("mobile-open")) return;
+    dragging = true;
+    startY = clientY;
+    startHeight = panel.getBoundingClientRect().height;
+    document.body.style.userSelect = "none";
+  };
+
+  const onMove = (clientY) => {
+    if (!dragging) return;
+    const delta = startY - clientY;
+    const maxH = window.innerHeight * 0.88;
+    const minH = 160;
+    const nextH = Math.max(minH, Math.min(maxH, startHeight + delta));
+    panel.style.height = `${nextH}px`;
+  };
+
+  const onEnd = () => {
+    dragging = false;
+    document.body.style.userSelect = "";
+  };
+
+  panel.addEventListener("touchstart", (e) => {
+    const y = e.touches?.[0]?.clientY;
+    const rect = panel.getBoundingClientRect();
+    if (y && y - rect.top <= 36) {
+      onStart(y);
+    }
+  }, { passive: true });
+
+  panel.addEventListener("touchmove", (e) => {
+    const y = e.touches?.[0]?.clientY;
+    if (y) onMove(y);
+  }, { passive: true });
+
+  panel.addEventListener("touchend", onEnd);
+
+  panel.addEventListener("mousedown", (e) => {
+    const rect = panel.getBoundingClientRect();
+    if (e.clientY - rect.top <= 36) {
+      onStart(e.clientY);
+      const mMove = (ev) => onMove(ev.clientY);
+      const mUp = () => {
+        onEnd();
+        window.removeEventListener("mousemove", mMove);
+        window.removeEventListener("mouseup", mUp);
+      };
+      window.addEventListener("mousemove", mMove);
+      window.addEventListener("mouseup", mUp);
+    }
+  });
 }
 
 export function loadCustomSnippets() {
