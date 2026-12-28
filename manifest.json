@@ -1,13 +1,12 @@
 {
-  "name": "Web Visual IDE — 多語言診斷、可視化編輯、翻譯與試算表",
-  "short_name": "Web Visual IDE",
-  "description": "純前端多語言靜態分析、HTML/CSS/JS 可視化編輯、CSV/Excel 試算表、即時翻譯、ZIP 上傳下載",
+  "name": "Web Visual IDE",
+  "short_name": "WVI",
+  "description": "純前端 PWA 可視化網頁 IDE",
   "start_url": "./index.html",
   "display": "standalone",
+  "background_color": "#0f0f12",
+  "theme_color": "#0f0f12",
   "orientation": "any",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
-  "lang": "zh-Hant",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

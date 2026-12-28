@@ -1,49 +1,25 @@
 {
-  "appTitle": "Web Visual IDE",
-  "shortcuts": "Shortcuts",
-  "theme": "Theme",
-  "upload": "Upload",
-  "exportBtn": "Export",
-  "tools": {
-    "html": "HTML+CSS+JS",
-    "python": "Python",
-    "cmdbat": "CMD/BAT",
-    "powershell": "PowerShell",
-    "swift": "Swift/Xcode",
-    "csharp": "C#",
-    "cpp": "C++",
-    "rust": "Rust",
-    "dll": "DLL",
-    "translate": "Translate",
-    "spreadsheet": "Spreadsheet",
-    "zip": "ZIP"
-  },
-  "files": {
-    "html": "index.html",
-    "css": "style.css",
-    "js1": "script1.js",
-    "js2": "script2.js",
-    "js3": "script3.js",
-    "py": "main.py"
-  },
-  "translate": {
-    "zh": "Traditional Chinese",
-    "en": "English",
-    "id": "Bahasa Indonesia",
-    "idle": "Idle (translates 2s after typing stops)",
-    "translating": "Translating...",
-    "done": "Translation complete"
-  },
-  "limits": {
-    "mobileUploadMax": "Mobile upload limit is 50MB",
-    "desktopUploadWarn": "File is larger than 50MB, watch memory usage",
-    "zipExtractWarn": "Extracted size exceeds 30MB",
-    "draftWarn": "Draft storage exceeds 10MB, please export manually",
-    "modelDownloadWarn": "Translation models require ~600MB download"
-  },
-  "diagnose": {
-    "noError": "No issues found. Static checks passed.",
-    "applyFix": "Apply suggestion",
-    "wasmWarn": "Heavy WASM may consume lots of data, continue?"
-  }
+  "app.name": "Web Visual IDE",
+  "toolbar.open": "Open",
+  "toolbar.export": "Export",
+  "toolbar.snippet": "Snippet",
+  "toolbar.format": "Format",
+  "toolbar.diagnose": "Diagnose",
+  "toolbar.diagnoseClose": "Hide Diagnose",
+  "toolbar.simulate": "Simulate",
+  "toolbar.monaco": "Toggle Monaco",
+  "toolbar.translate": "Translate",
+  "toolbar.spreadsheet": "Spreadsheet",
+  "toolbar.zip": "ZIP",
+  "toolbar.theme": "Theme",
+  "toolbar.shortcuts": "Shortcuts",
+  "preview.desktop": "Desktop",
+  "preview.mobile": "Mobile",
+  "preview.run": "Refresh Preview",
+  "preview.reset": "Reset Positions",
+  "translate.zh": "Traditional Chinese",
+  "translate.en": "English",
+  "translate.id": "Bahasa Indonesia",
+  "toast.ready": "Web Visual IDE is ready",
+  "toast.snippetInserted": "Snippet inserted"
 }

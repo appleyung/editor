@@ -1,219 +1,103 @@
-// ======== [1/4] 診斷管理器初始化、固定 9 種語言順序與診斷結果渲染 (含一鍵套用入口) ========
+// ======== [1/1] Diagnose Manager ========
 import { DIAGNOSE_ORDER } from "../config.js";
-import { getFileContent } from "../editor/editorManager.js";
-import { applyErrorHighlights } from "../editor/highlight.js";
-import { showToast } from "../ui/toast.js";
-import { confirmRiskModal } from "../ui/modal.js";
 
-const diagnoseState = {
-  activeLang: "html",
-  wasmLoadedInSession: new Set(),
-  lastResults: [],
-};
+const engines = {};
 
-export function initDiagnoseManager() {
-  renderLanguageBar();
-  bindDiagnoseButtons();
-  bindDiagnoseRequest();
+async function loadEngine(name) {
+  if (engines[name]) return engines[name];
+  try {
+    const mod = await import(`./${name}.js`);
+    engines[name] = mod;
+    return mod;
+  } catch (e) {
+    console.warn(`[diagnose] load ${name} failed`, e.message);
+    return null;
+  }
 }
 
-function renderLanguageBar() {
-  const panel = document.getElementById("diagnosePanel");
-  if (!panel) return;
-  let bar = panel.querySelector(".diagnose-lang-bar");
-  if (!bar) {
-    bar = document.createElement("div");
-    bar.className = "diagnose-lang-bar";
-    panel.prepend(bar);
-  }
-  bar.innerHTML = "";
-
-  DIAGNOSE_ORDER.forEach((item) => {
+export function init() {
+  const tabs = document.getElementById("diagnoseTabs");
+  if (!tabs) return;
+  tabs.innerHTML = "";
+  const labels = {
+    htmlJs: "HTML+CSS+JS",
+    python: "Python",
+    cmdBat: "CMD/BAT",
+    powershell: "PowerShell",
+    swift: "Swift",
+    csharp: "C#",
+    cpp: "C++",
+    rust: "Rust",
+    dll: "DLL",
+  };
+  DIAGNOSE_ORDER.forEach((id, i) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `diagnose-lang-btn${item.default ? " active" : ""}`;
-    if (item.wasm) btn.classList.add("wasm-required");
-    btn.dataset.lang = item.id;
-    btn.textContent = item.label;
-    btn.addEventListener("click", () => switchDiagnoseLanguage(item.id));
-    bar.appendChild(btn);
-  });
-}
-
-export function switchDiagnoseLanguage(langId) {
-  const meta = DIAGNOSE_ORDER.find((d) => d.id === langId);
-  if (!meta) return;
-
-  if (meta.heavy && !diagnoseState.wasmLoadedInSession.has(langId)) {
-    confirmRiskModal({
-      title: `載入 ${meta.label} 重型 WASM 分析器`,
-      message: `${meta.label} 嘅重型 compiler WASM 會用好多流量同記憶體，而且每次重新開頁都要再手動載入（session 唔記住，但檔案會快取）。\n確定要載入嗎？`,
-      confirmText: "同意並載入 WASM",
-      onConfirm: () => {
-        diagnoseState.wasmLoadedInSession.add(langId);
-        finalizeSwitchLanguage(meta);
-      },
+    btn.className = "diagnose-tab" + (i === 0 ? " active" : "");
+    btn.textContent = labels[id] || id;
+    btn.dataset.engine = id;
+    btn.addEventListener("click", () => {
+      tabs.querySelectorAll(".diagnose-tab").forEach((t) => t.classList.remove("active"));
+      btn.classList.add("active");
+      run(id);
     });
-    return;
-  }
-  finalizeSwitchLanguage(meta);
-}
-
-function finalizeSwitchLanguage(meta) {
-  diagnoseState.activeLang = meta.id;
-  document.querySelectorAll(".diagnose-lang-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.lang === meta.id);
+    tabs.appendChild(btn);
   });
-  window.dispatchEvent(new CustomEvent("app:diagnose-lang-change", { detail: { lang: meta.id } }));
 }
-// ======== [1/4] END ========
 
-// ======== [2/4] 診斷結果列表渲染、行號高亮與修改建議「一鍵套用」實作 ========
-export function renderDiagnoseResults(results = []) {
-  diagnoseState.lastResults = results;
-  const out = document.getElementById("diagnoseOutput");
-  if (!out) return;
-  out.innerHTML = "";
+export async function run(engineId) {
+  const body = document.getElementById("diagnoseBody");
+  if (!body) return;
+  body.innerHTML = '<div class="diag-empty">分析中…</div>';
 
-  const errors = results.filter((r) => r.severity === "error").length;
-  const warns = results.filter((r) => r.severity === "warning").length;
-
-  const summary = document.createElement("div");
-  summary.className = "diagnose-summary";
-  summary.innerHTML = `<span>錯誤：<b class="diagnose-count-error">${errors}</b> ｜ 警告：<b class="diagnose-count-warn">${warns}</b></span>`;
-  out.appendChild(summary);
-
-  if (results.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "diagnose-empty";
-    empty.textContent = "冇發現錯誤，程式碼通過靜態檢查。";
-    out.appendChild(empty);
-    applyErrorHighlights([]);
+  const id = engineId || DIAGNOSE_ORDER[0];
+  const eng = await loadEngine(id);
+  if (!eng || !eng.analyze) {
+    body.innerHTML = `<div class="diag-empty">引擎「${id}」尚未實作或載入失敗</div>`;
     return;
   }
 
-  results.forEach((item) => {
-    const card = document.createElement("div");
-    card.className = `diagnose-item severity-${item.severity || "error"}`;
+  const get = (fid) => window.__wvi?.editor?.getContent?.(fid) ?? "";
+  const result = await eng.analyze({
+    html: get("html"),
+    css: get("css"),
+    js1: get("js1"),
+    js2: get("js2"),
+    js3: get("js3"),
+    py: get("py"),
+  });
 
-    const header = document.createElement("div");
-    header.className = "diagnose-item-header";
-    const loc = document.createElement("span");
-    loc.className = "diagnose-location";
-    loc.textContent = `${item.line || 1}:${item.column || 1}`;
-    const code = document.createElement("span");
-    code.className = "diagnose-code";
-    code.textContent = item.code || "";
-    header.append(loc, code);
+  renderResults(body, result || []);
+}
 
-    const msg = document.createElement("div");
-    msg.className = "diagnose-message";
-    msg.textContent = item.message || "";
-
-    card.append(header, msg);
-
-    if (item.suggestion) {
-      const sug = document.createElement("div");
-      sug.className = "diagnose-suggestion";
-      sug.textContent = `建議：${item.suggestion}`;
-      card.appendChild(sug);
-    }
-
-    if (item.fix) {
+function renderResults(body, items) {
+  if (!items.length) {
+    body.innerHTML = '<div class="diag-empty">✓ 未發現問題</div>';
+    return;
+  }
+  body.innerHTML = "";
+  items.forEach((it) => {
+    const div = document.createElement("div");
+    div.className = `diag-item ${it.severity || "info"}`;
+    div.innerHTML = `
+      <div class="diag-msg">
+        <strong>${it.code || ""}</strong> ${it.message || ""}
+        ${it.suggestion ? `<div style="margin-top:4px;color:var(--text-muted)">${it.suggestion}</div>` : ""}
+      </div>
+      <div class="diag-loc">${it.loc || ""}</div>
+    `;
+    if (it.fix) {
       const actions = document.createElement("div");
-      actions.className = "diagnose-actions";
-      const applyBtn = document.createElement("button");
-      applyBtn.type = "button";
-      applyBtn.className = "diagnose-apply-btn";
-      applyBtn.textContent = "一鍵套用建議";
-      applyBtn.addEventListener("click", () => {
-        window.dispatchEvent(new CustomEvent("app:apply-single-fix", { detail: item }));
-      });
-      actions.appendChild(applyBtn);
-      card.appendChild(actions);
+      actions.className = "diag-actions";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "bubble-btn";
+      btn.textContent = "套用修正";
+      btn.addEventListener("click", () => it.fix());
+      actions.appendChild(btn);
+      div.appendChild(actions);
     }
-    out.appendChild(card);
-  });
-
-  applyErrorHighlights(results);
-}
-// ======== [2/4] END ========
-
-// ======== [3/4] 診斷請求、各語言模組動態掛載與一鍵套用建議按鈕事件 ========
-function bindDiagnoseButtons() {
-  const btnApply = document.getElementById("btnApplyFix");
-  if (btnApply) {
-    btnApply.addEventListener("click", () => {
-      const applicable = diagnoseState.lastResults.filter((r) => typeof r.fix === "function" || r.fixedText);
-      if (applicable.length === 0) {
-        showToast("目前冇可自動套用嘅修改建議", "info");
-        return;
-      }
-      window.dispatchEvent(new CustomEvent("app:apply-all-fixes", { detail: { items: applicable } }));
-    });
-  }
-}
-
-function bindDiagnoseRequest() {
-  window.addEventListener("app:diagnose-request", async (e) => {
-    const file = e.detail?.file || "html";
-    const content = e.detail?.content ?? getFileContent(file);
-    await runStaticAnalysis(diagnoseState.activeLang, file, content);
+    body.appendChild(div);
   });
 }
-
-export async function runStaticAnalysis(langId, fileId, content) {
-  try {
-    const results = await invokeLanguageAnalyzer(langId, fileId, content);
-    renderDiagnoseResults(results);
-    return results;
-  } catch (err) {
-    showToast(`診斷失敗：${err.message}`, "error");
-    return [];
-  }
-}
-
-async function invokeLanguageAnalyzer(langId, fileId, content) {
-  if (langId === "html") {
-    const mod = await import("./htmlJs.js");
-    if (typeof mod.analyzeAllHtmlCssJs === "function") {
-      const edMod = await import("../editor/editorManager.js");
-      return mod.analyzeAllHtmlCssJs(
-        content,
-        edMod.getFileContent("css"),
-        [edMod.getFileContent("js1"), edMod.getFileContent("js2"), edMod.getFileContent("js3")]
-      );
-    }
-    return mod.analyzeHtmlCssJs(content);
-  }
-  const map = {
-    python: () => import("./python.js").then((m) => m.analyzePython(content)),
-    cmdbat: () => import("./cmdBat.js").then((m) => m.analyzeCmdBat(content)),
-    powershell: () => import("./powershell.js").then((m) => m.analyzePowerShell(content)),
-    swift: () => import("./swift.js").then((m) => m.analyzeSwift(content)),
-    csharp: () => import("./csharp.js").then((m) => m.analyzeCSharp(content)),
-    cpp: () => import("./cpp.js").then((m) => m.analyzeCpp(content)),
-    rust: () => import("./rust.js").then((m) => m.analyzeRust(content)),
-    dll: () => import("./dll.js").then((m) => m.analyzeDll(content, fileId)),
-  };
-  const runner = map[langId] || (() => import("./htmlJs.js").then((m) => m.analyzeHtmlCssJs(content)));
-  return await runner();
-}
-// ======== [3/4] END ========
-
-// ======== [4/4] 狀態查詢與外部觸發 API (完整結構) ========
-export function getDiagnoseState() {
-  return {
-    activeLang: diagnoseState.activeLang,
-    wasmLoadedInSession: Array.from(diagnoseState.wasmLoadedInSession),
-    resultCount: diagnoseState.lastResults.length,
-  };
-}
-
-export function clearDiagnoseResults() {
-  diagnoseState.lastResults = [];
-  const out = document.getElementById("diagnoseOutput");
-  if (out) out.innerHTML = "";
-  applyErrorHighlights([]);
-}
-// ======== [4/4] END ========
+// ======== [1/1] END ========

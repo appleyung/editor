@@ -1,49 +1,25 @@
 {
-  "appTitle": "Web Visual IDE",
-  "shortcuts": "快捷鍵",
-  "theme": "主題",
-  "upload": "上傳檔案",
-  "exportBtn": "匯出／下載",
-  "tools": {
-    "html": "HTML+CSS+JS",
-    "python": "Python",
-    "cmdbat": "CMD/BAT",
-    "powershell": "PowerShell",
-    "swift": "Swift/Xcode",
-    "csharp": "C#",
-    "cpp": "C++",
-    "rust": "Rust",
-    "dll": "DLL",
-    "translate": "即時翻譯",
-    "spreadsheet": "試算表",
-    "zip": "ZIP"
-  },
-  "files": {
-    "html": "index.html",
-    "css": "style.css",
-    "js1": "script1.js",
-    "js2": "script2.js",
-    "js3": "script3.js",
-    "py": "main.py"
-  },
-  "translate": {
-    "zh": "繁體中文",
-    "en": "English",
-    "id": "Bahasa Indonesia",
-    "idle": "待命（停手 2 秒後翻譯）",
-    "translating": "翻譯中...",
-    "done": "翻譯完成"
-  },
-  "limits": {
-    "mobileUploadMax": "手機上傳上限 50MB，超過禁止",
-    "desktopUploadWarn": "檔案大於 50MB，請注意記憶體用量",
-    "zipExtractWarn": "解壓後大於 30MB，請注意記憶體",
-    "draftWarn": "草稿容量超過 10MB，請手動匯出",
-    "modelDownloadWarn": "翻譯模型首次下載約 600MB，會用好多流量"
-  },
-  "diagnose": {
-    "noError": "冇發現錯誤，程式碼通過靜態檢查。",
-    "applyFix": "一鍵套用建議",
-    "wasmWarn": "重型 WASM 會用好多流量，確定載入？"
-  }
+  "app.name": "Web Visual IDE",
+  "toolbar.open": "開啟",
+  "toolbar.export": "匯出",
+  "toolbar.snippet": "Snippet",
+  "toolbar.format": "格式化",
+  "toolbar.diagnose": "診斷",
+  "toolbar.diagnoseClose": "收起診斷",
+  "toolbar.simulate": "模擬測試",
+  "toolbar.monaco": "切換 Monaco",
+  "toolbar.translate": "翻譯",
+  "toolbar.spreadsheet": "試算表",
+  "toolbar.zip": "ZIP",
+  "toolbar.theme": "主題",
+  "toolbar.shortcuts": "快捷鍵",
+  "preview.desktop": "桌面",
+  "preview.mobile": "手機",
+  "preview.run": "重新預覽",
+  "preview.reset": "重設位置",
+  "translate.zh": "繁體中文",
+  "translate.en": "English",
+  "translate.id": "Bahasa Indonesia",
+  "toast.ready": "Web Visual IDE 已就緒",
+  "toast.snippetInserted": "已插入 Snippet"
 }

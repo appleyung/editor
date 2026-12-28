@@ -1,144 +1,119 @@
-// ======== [1/3] ZIP 上傳初始化、內容清單顯示與選擇打開檔案 ========
-import { APP_CONFIG, isMobileDevice } from "../config.js";
-import { showToast } from "../ui/toast.js";
-import { promptPasswordModal } from "../ui/modal.js";
-import { startIndeterminateProgress, stopIndeterminateProgress } from "../ui/progress.js";
+// ======== [1/1] ZIP Upload & Browse ========
+import { UPLOAD_LIMITS } from "../config.js";
 
-const zipState = {
-  entries: [],
-  zipReader: null,
-  password: null, // 不記住密碼
-};
+let lastEntries = [];
 
-export function initZipUpload() {
-  bindZipPanelEvents();
-  window.addEventListener("app:zip-upload", (e) => {
-    const file = e.detail?.file;
-    if (file) handleZipFile(file);
+export function init() {
+  const input = document.getElementById("zipFileInput");
+  const list = document.getElementById("zipList");
+  input?.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    await openZip(file, list);
   });
 }
 
-async function handleZipFile(file) {
-  try {
-    if (!window.zip || !window.zip.ZipReader) {
-      showToast("未載入 vendor/zip-js/zip.min.js", "error");
-      return;
-    }
-    startIndeterminateProgress("讀取 ZIP 內容...");
-    const reader = new window.zip.ZipReader(new window.zip.BlobReader(file));
-    const entries = await reader.getEntries();
-    zipState.zipReader = reader;
-    zipState.entries = entries;
-    zipState.password = null;
-    renderZipContentList(entries, file.name);
-    stopIndeterminateProgress();
-  } catch (err) {
-    stopIndeterminateProgress();
-    showToast(`讀取 ZIP 失敗：${err.message}`, "error");
-  }
-}
-// ======== [1/3] END ========
-
-// ======== [2/3] ZIP 清單渲染、大小警告（手機 200MB / >30MB）與解壓防護 ========
-function renderZipContentList(entries, zipName = "") {
-  const list = document.getElementById("zipContentList");
-  if (!list) return;
-  list.innerHTML = "";
-
-  const totalBytes = entries.reduce((sum, en) => sum + (en.uncompressedSize || 0), 0);
-  const totalMB = totalBytes / (1024 * 1024);
-  const maxMB = isMobileDevice() ? APP_CONFIG.LIMITS.ZIP_EXTRACT_MOBILE_MAX_MB : Infinity;
-
-  if (totalMB > maxMB) {
-    const err = document.createElement("div");
-    err.className = "zip-error-banner";
-    err.textContent = `解壓後總大小約 ${totalMB.toFixed(1)}MB，超過手機上限 ${maxMB}MB，已禁止解壓。`;
-    list.appendChild(err);
+export async function openZip(file, listEl) {
+  const isMobile = window.matchMedia("(max-width: 768px)").matches;
+  const mb = file.size / (1024 * 1024);
+  if (isMobile && mb > UPLOAD_LIMITS.zipMobileMaxMB) {
+    window.__wvi?.showToast?.(`手機解壓上限 ${UPLOAD_LIMITS.zipMobileMaxMB}MB`, "error");
     return;
   }
-  if (totalMB > APP_CONFIG.LIMITS.ZIP_EXTRACT_WARN_MB) {
-    const warn = document.createElement("div");
-    warn.className = "zip-warning-banner";
-    warn.textContent = `提示：解壓後總大小約 ${totalMB.toFixed(1)}MB（超過 30MB），請留意記憶體用量。`;
-    list.appendChild(warn);
+  if (mb > UPLOAD_LIMITS.zipWarnMB) {
+    window.__wvi?.showToast?.(`檔案 ${mb.toFixed(1)}MB，請注意記憶體`, "info");
   }
 
-  entries.forEach((entry) => {
-    if (entry.directory) return;
-    const safeName = entry.filename.replace(/\.\.\//g, "");
-    const item = document.createElement("div");
-    item.className = "zip-file-item";
+  const list = listEl || document.getElementById("zipList");
+  if (list) list.innerHTML = "<p style='font-size:13px;color:var(--text-muted)'>讀取中…</p>";
 
-    const info = document.createElement("div");
-    info.className = "zip-file-info";
-    const nameEl = document.createElement("span");
-    nameEl.className = "zip-file-name";
-    nameEl.textContent = safeName;
-    const metaEl = document.createElement("span");
-    metaEl.className = "zip-file-meta";
-    metaEl.textContent = `${(entry.uncompressedSize / 1024).toFixed(1)} KB`;
-    info.append(nameEl, metaEl);
-
-    const actions = document.createElement("div");
-    actions.className = "zip-file-actions";
-    const openBtn = document.createElement("button");
-    openBtn.type = "button";
-    openBtn.className = "zip-open-btn";
-    openBtn.textContent = "打開";
-    openBtn.addEventListener("click", () => openZipEntry(entry));
-    actions.appendChild(openBtn);
-
-    item.append(info, actions);
-    list.appendChild(item);
-  });
-}
-// ======== [2/3] END ========
-
-// ======== [3/3] 加密 ZIP 密碼輸入（不記住）、解壓讀取與事件派發 ========
-async function openZipEntry(entry) {
   try {
-    let data;
+    const zipjs = await import("https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.54/+esm");
+    const { ZipReader, BlobReader, TextWriter, Uint8ArrayWriter } = zipjs;
+    try { zipjs.configure({ useWebWorkers: false }); } catch {}
+
+    let password = undefined;
+    // Try open; if encrypted, ask password
+    let reader = new ZipReader(new BlobReader(file), { password });
+    let entries;
     try {
-      data = await entry.getData(new window.zip.TextWriter(), { password: zipState.password });
-    } catch (err) {
-      if (/password/i.test(err.message || "")) {
-        promptPasswordModal({
-          title: "ZIP 已加密",
-          message: "請輸入密碼解壓（基於私隱，唔會記住密碼）：",
-          onConfirm: async (pwd) => {
-            try {
-              zipState.password = pwd;
-              const text = await entry.getData(new window.zip.TextWriter(), { password: pwd });
-              dispatchOpenedZipFile(entry.filename, text);
-            } catch {
-              showToast("密碼錯誤或解壓失敗", "error");
-            }
-          },
-        });
+      entries = await reader.getEntries();
+    } catch (e) {
+      // might need password
+      password = prompt("此 ZIP 已加密，請輸入密碼（不會記住）：") || "";
+      if (!password) {
+        if (list) list.innerHTML = "<p>已取消</p>";
         return;
       }
-      throw err;
+      await reader.close().catch(() => {});
+      reader = new ZipReader(new BlobReader(file), { password });
+      entries = await reader.getEntries();
     }
-    dispatchOpenedZipFile(entry.filename, data);
+
+    lastEntries = entries;
+    if (!list) return;
+    list.innerHTML = "";
+    if (!entries.length) {
+      list.innerHTML = "<p style='color:var(--text-muted)'>ZIP 是空的</p>";
+      return;
+    }
+
+    for (const entry of entries) {
+      const div = document.createElement("div");
+      div.className = "zip-entry";
+      const size = entry.uncompressedSize
+        ? (entry.uncompressedSize < 1024
+          ? entry.uncompressedSize + " B"
+          : (entry.uncompressedSize / 1024).toFixed(1) + " KB")
+        : "";
+      div.innerHTML = `
+        <span class="icon">${entry.directory ? "📁" : "📄"}</span>
+        <span class="name">${entry.filename}</span>
+        <span class="size">${size}</span>
+      `;
+      if (!entry.directory) {
+        div.style.cursor = "pointer";
+        div.title = "點擊開啟到編輯器";
+        div.addEventListener("click", async () => {
+          try {
+            const writer = new TextWriter("utf-8");
+            const text = await entry.getData(writer, { password });
+            // map to known files if name matches
+            const base = entry.filename.split("/").pop();
+            const map = {
+              "index.html": "html", "style.css": "css",
+              "script1.js": "js1", "script2.js": "js2", "script3.js": "js3",
+              "main.py": "py",
+            };
+            const id = map[base];
+            if (id && window.__wvi?.editor?.setContent) {
+              window.__wvi.editor.setContent(id, text);
+              window.__wvi?.showToast?.(`已載入 ${base}`, "success");
+              // switch tab
+              document.querySelector(`.file-tab[data-file-id="${id}"]`)?.click();
+            } else {
+              // download
+              const blob = new Blob([text], { type: "text/plain" });
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(blob);
+              a.download = base;
+              a.click();
+              URL.revokeObjectURL(a.href);
+            }
+          } catch (err) {
+            window.__wvi?.showToast?.("解壓失敗：" + err.message, "error");
+          }
+        });
+      }
+      list.appendChild(div);
+    }
+    await reader.close();
   } catch (err) {
-    showToast(`解壓失敗：${err.message}`, "error");
+    console.error(err);
+    if (list) {
+      list.innerHTML = `<p style="color:var(--danger)">無法讀取 ZIP：${err.message}</p>`;
+    }
+    window.__wvi?.showToast?.("ZIP 讀取失敗", "error");
   }
 }
-
-function dispatchOpenedZipFile(filename, content) {
-  window.dispatchEvent(new CustomEvent("app:zip-file-opened", {
-    detail: { filename, content },
-  }));
-  showToast(`已打開：${filename}`, "success", 1500);
-}
-
-function bindZipPanelEvents() {
-  const list = document.getElementById("zipContentList");
-  if (list && !list.textContent.trim()) {
-    const empty = document.createElement("div");
-    empty.className = "zip-empty";
-    empty.textContent = "尚未上傳 ZIP 檔案";
-    list.appendChild(empty);
-  }
-}
-// ======== [3/3] END ========
+// ======== [1/1] END ========

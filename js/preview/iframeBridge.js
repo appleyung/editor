@@ -1,142 +1,58 @@
-// ======== [1/3] Iframe 橋接初始化與 Sandbox 設定 ========
-import { APP_CONFIG } from "../config.js";
+// ======== [1/1] Preview iframe Bridge ========
+import { PREVIEW_SANDBOX } from "../config.js";
 
-let previewIframe = null;
-let allowFetch = APP_CONFIG.PREVIEW_LAYOUT.ALLOW_FETCH_DEFAULT;
+let iframe = null;
 
-export function initIframeBridge() {
-  previewIframe = document.getElementById("previewIframe");
-  if (!previewIframe) return;
-
-  previewIframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
-  bindIframeMessages();
-  bindFetchToggle();
-  bindRunTestEvent();
+export function init() {
+  iframe = document.getElementById("previewFrame");
+  if (iframe) {
+    iframe.setAttribute("sandbox", PREVIEW_SANDBOX);
+  }
 }
 
-function bindIframeMessages() {
-  window.addEventListener("message", (event) => {
-    const iframe = document.getElementById("previewIframe");
-    if (!iframe || event.source !== iframe.contentWindow) return;
-    const data = event.data;
-    if (!data || typeof data !== "object") return;
-    if (data.type === "console") {
-      window.dispatchEvent(new CustomEvent("app:preview-console", {
-        detail: { level: data.level, args: data.args, timestamp: Date.now() }
-      }));
+/**
+ * Render preview. Must be called once after init to avoid blank pane.
+ * @param {{ html: string, css: string, jsList: string[] }} payload
+ */
+export function renderPreview({ html, css, jsList = [] }) {
+  if (!iframe) iframe = document.getElementById("previewFrame");
+  if (!iframe) return;
+
+  // Inline CSS & JS so srcdoc works offline without external fetches
+  let doc = html || "<!DOCTYPE html><html><body></body></html>";
+
+  // Inject CSS
+  if (css) {
+    if (doc.includes("</head>")) {
+      doc = doc.replace("</head>", `<style id="wvi-css">\n${css}\n</style></head>`);
+    } else if (doc.includes("<head>")) {
+      doc = doc.replace("<head>", `<head><style id="wvi-css">\n${css}\n</style>`);
+    } else {
+      doc = `<style id="wvi-css">\n${css}\n</style>` + doc;
     }
-    if (data.type === "error") {
-      window.dispatchEvent(new CustomEvent("app:preview-error", {
-        detail: { message: data.message, stack: data.stack, line: data.line, column: data.column }
-      }));
+  }
+
+  // Remove external script tags that point to local files, then inject
+  doc = doc.replace(/<script\s+src=["']script\d\.js["']\s*>\s*<\/script>/gi, "");
+  doc = doc.replace(/<link[^>]+href=["']style\.css["'][^>]*>/gi, "");
+
+  const jsCombined = jsList.filter(Boolean).join("\n;\n");
+  if (jsCombined) {
+    if (doc.includes("</body>")) {
+      doc = doc.replace("</body>", `<script>\n${jsCombined}\n<\/script></body>`);
+    } else {
+      doc += `<script>\n${jsCombined}\n<\/script>`;
     }
-  });
-}
-
-function bindFetchToggle() {
-  const chk = document.getElementById("chkAllowFetch");
-  if (!chk) return;
-  chk.checked = allowFetch;
-  chk.addEventListener("change", () => {
-    allowFetch = chk.checked;
-    window.dispatchEvent(new CustomEvent("app:fetch-policy-change", { detail: { allowFetch } }));
-  });
-}
-
-export function getFetchPolicy() { return allowFetch; }
-export function setFetchPolicy(allow) {
-  allowFetch = Boolean(allow);
-  const chk = document.getElementById("chkAllowFetch");
-  if (chk) chk.checked = allowFetch;
-}
-// ======== [1/3] END ========
-
-// ======== [2/3] 組合 HTML+CSS+JS 注入與 Console/錯誤捕捉腳本 ========
-export function buildPreviewDocument({ html = "", css = "", jsList = [] }) {
-  const bridgeScript = `
-<script>
-(function(){
-  var ALLOW_FETCH = ${allowFetch ? "true" : "false"};
-  var origFetch = window.fetch;
-  if (!ALLOW_FETCH && origFetch) {
-    window.fetch = function() {
-      return Promise.reject(new Error("fetch 已被禁止"));
-    };
-  }
-  function post(type, payload) {
-    parent.postMessage(Object.assign({ type: type }, payload || {}), "*");
-  }
-  ["log","warn","error","info"].forEach(function(level){
-    var orig = console[level];
-    console[level] = function(){
-      var args = Array.prototype.slice.call(arguments).map(function(a){
-        try { return typeof a === "object" ? JSON.stringify(a) : String(a); }
-        catch(e){ return String(a); }
-      });
-      post("console", { level: level, args: args });
-      if (orig) orig.apply(console, arguments);
-    };
-  });
-  window.onerror = function(msg, src, line, col, err){
-    post("error", { message: msg, line: line, column: col, stack: err && err.stack ? err.stack : "" });
-  };
-})();
-<\/script>`;
-
-  const safeJs = (jsList || [])
-    .filter((code) => typeof code === "string" && code.trim().length > 0)
-    .map((code) => `<script>\n${code.replace(/<\/script>/gi, "<\\/script>")}\n<\/script>`)
-    .join("\n");
-
-  if (html && /<html[\s>]/i.test(html)) {
-    const injectedHead = `<head><style>\n${css}\n</style>${bridgeScript}`;
-    return html
-      .replace(/<head([^>]*)>/i, (m, attrs) => injectedHead.replace("<head>", `<head${attrs}>`))
-      .replace(/<\/body>/i, `${safeJs}\n</body>`);
   }
 
-  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><style>\n${css}\n</style>${bridgeScript}</head><body>\n${html}\n${safeJs}\n</body></html>`;
+  try {
+    iframe.srcdoc = doc;
+  } catch (err) {
+    console.error("[preview] render failed", err);
+  }
 }
 
-export function renderPreview(payload) {
-  previewIframe = document.getElementById("previewIframe");
-  if (!previewIframe) return;
-
-  const docHtml = buildPreviewDocument(payload || {});
-  previewIframe.srcdoc = docHtml;
-
-  setTimeout(() => {
-    try {
-      if (previewIframe.contentDocument && previewIframe.contentDocument.body &&
-          previewIframe.contentDocument.body.innerHTML.trim() === "") {
-        previewIframe.contentDocument.open();
-        previewIframe.contentDocument.write(docHtml);
-        previewIframe.contentDocument.close();
-      }
-    } catch {}
-  }, 80);
-
-  window.dispatchEvent(new CustomEvent("app:preview-rendered", { detail: { bytes: docHtml.length } }));
+export function getIframe() {
+  return iframe;
 }
-
-function bindRunTestEvent() {
-  window.addEventListener("app:run-test", () => {
-    window.dispatchEvent(new CustomEvent("app:preview-run-request"));
-  });
-}
-
-export function clearPreview() {
-  if (!previewIframe) return;
-  previewIframe.srcdoc = "<!DOCTYPE html><html><body></body></html>";
-}
-
-export function getPreviewWindow() {
-  return previewIframe ? previewIframe.contentWindow : null;
-}
-// ======== [2/3] END ========
-
-// ======== [3/3] 狀態查詢與事件輔助 ========
-export function isPreviewReady() {
-  return Boolean(previewIframe && previewIframe.srcdoc);
-}
-// ======== [3/3] END ========
+// ======== [1/1] END ========

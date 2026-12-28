@@ -1,80 +1,78 @@
-// ======== [1/3] 模擬測試管理器初始化、預設未選取 JS/Python 與事件綁定 ========
-import { APP_CONFIG } from "../config.js";
-import { getFileContent } from "../editor/editorManager.js";
-import { renderPreview } from "../preview/iframeBridge.js";
-import { showToast } from "../ui/toast.js";
+// ======== [1/1] Simulator ========
+import { DEFAULT_HTML, DEFAULT_CSS, DEFAULT_JS1, DEFAULT_JS2, DEFAULT_JS3 } from "../config.js";
 
-const runtimeState = {
-  jsEnabled: { js1: false, js2: false, js3: false },
-  pythonLoaded: APP_CONFIG.PREVIEW_LAYOUT.PYTHON_LOADED_DEFAULT,
-};
+let allowFetch = false;
 
-export function initSimulator() {
-  window.addEventListener("app:preview-run-request", () => runHtmlCssJsSimulation());
-  window.addEventListener("app:run-test", () => runHtmlCssJsSimulation());
-  setTimeout(() => runHtmlCssJsSimulation(), 150);
+export function setAllowFetch(v) {
+  allowFetch = !!v;
 }
 
-export function getRuntimeState() {
-  return { jsEnabled: { ...runtimeState.jsEnabled }, pythonLoaded: runtimeState.pythonLoaded };
-}
+export async function run() {
+  const get = (id) => window.__wvi?.editor?.getContent?.(id);
+  const html = get("html") ?? DEFAULT_HTML;
+  const css = get("css") ?? DEFAULT_CSS;
+  const jsList = [
+    get("js1") ?? DEFAULT_JS1,
+    get("js2") ?? DEFAULT_JS2,
+    get("js3") ?? DEFAULT_JS3,
+  ];
+  const py = get("py") || "";
 
-export function toggleJsFile(fileId, enabled) {
-  if (fileId in runtimeState.jsEnabled) runtimeState.jsEnabled[fileId] = Boolean(enabled);
-}
+  let doc = html
+    .replace(/<link[^>]+href=["']style\.css["'][^>]*>/gi, "")
+    .replace(/<script\s+src=["']script\d\.js["']\s*>\s*<\/script>/gi, "");
 
-export function setPythonLoaded(loaded) {
-  runtimeState.pythonLoaded = Boolean(loaded);
-}
-// ======== [1/3] END ========
+  if (doc.includes("</head>")) {
+    doc = doc.replace("</head>", `<style>${css}</style></head>`);
+  } else {
+    doc = `<style>${css}</style>` + doc;
+  }
 
-// ======== [2/3] HTML+CSS+JS1-3 執行組合與單檔 HTML 預覽注入 ========
-export function runHtmlCssJsSimulation() {
-  const html = getFileContent("html");
-  const css = getFileContent("css");
-  const jsList = ["js1", "js2", "js3"]
-    .filter((id) => runtimeState.jsEnabled[id] === true)
-    .map((id) => getFileContent(id))
-    .filter((code) => code && code.trim().length > 0);
+  const guard = allowFetch
+    ? ""
+    : `window.fetch=()=>Promise.reject(new Error("fetch 已禁用"));`;
+  const consoleHook = [
+    "window.__simLogs=[];",
+    '["log","warn","error","info"].forEach(k=>{',
+    "  const o=console[k].bind(console);",
+    "  console[k]=(...a)=>{window.__simLogs.push({k,args:a.map(String)});o(...a)};",
+    "});",
+    'window.onerror=(m,s,l,c)=>{window.__simLogs.push({k:"error",args:[String(m),l+":"+c]})};',
+    'window.addEventListener("unhandledrejection",e=>{',
+    '  window.__simLogs.push({k:"error",args:["Unhandled: "+e.reason]});',
+    "});",
+  ].join("\n");
+  const js = jsList.filter(Boolean).join("\n;\n");
+  const scriptBody = guard + "\n" + consoleHook + "\n" + js;
+  const scriptTag = "<script>" + scriptBody + "</" + "script>";
+  if (doc.includes("</body>")) {
+    doc = doc.replace("</body>", scriptTag + "</body>");
+  } else {
+    doc += scriptTag;
+  }
 
-  renderPreview({ html, css, jsList });
+  const iframe = document.getElementById("previewFrame");
+  if (iframe) {
+    iframe.srcdoc = doc;
+    window.__wvi?.showToast?.(
+      "模擬測試已執行（fetch " + (allowFetch ? "允許" : "禁用") + "）",
+      "success"
+    );
+  }
 
-  const skipped = Object.entries(runtimeState.jsEnabled)
-    .filter(([, on]) => !on)
-    .map(([id]) => id.toUpperCase());
-  if (skipped.length > 0) {
-    showToast(`已執行預覽（未選取 JS 已略過：${skipped.join(", ")}）`, "info", 2000);
+  if (py.trim()) {
+    const runPy = confirm("偵測到 main.py，是否用 Pyodide 執行？");
+    if (runPy) {
+      try {
+        const { runPython } = await import("./pythonLoader.js");
+        const result = await runPython(py);
+        window.__wvi?.showToast?.("Python 執行完成：" + String(result ?? "ok"), "success", 4000);
+      } catch (e) {
+        window.__wvi?.showToast?.("Python 錯誤：" + e.message, "error", 5000);
+      }
+    }
   }
 }
 
-export function getIncludedScriptsSummary() {
-  return {
-    html: true, css: true,
-    js1: runtimeState.jsEnabled.js1,
-    js2: runtimeState.jsEnabled.js2,
-    js3: runtimeState.jsEnabled.js3,
-    python: runtimeState.pythonLoaded,
-  };
-}
-// ======== [2/3] END ========
-
-// ======== [3/3] Python 預留呼叫與沙盒狀態查詢 ========
-export async function runPythonFileIfReady() {
-  if (!runtimeState.pythonLoaded) {
-    showToast("Python (Pyodide) 預設未載入，請先手動載入", "warn");
-    return { ok: false, reason: "python_not_loaded" };
-  }
-  const pyCode = getFileContent("py");
-  if (!pyCode || !pyCode.trim()) return { ok: false, reason: "empty_python_code" };
-  window.dispatchEvent(new CustomEvent("app:python-run-request", { detail: { code: pyCode } }));
-  return { ok: true };
-}
-
-export function getPreviewSandboxInfo() {
-  const iframe = document.getElementById("previewIframe");
-  return {
-    sandbox: iframe ? iframe.getAttribute("sandbox") : "",
-    hasSrcdoc: Boolean(iframe && iframe.srcdoc),
-  };
-}
-// ======== [3/3] END ========
+export function init() {}
+// ======== [1/1] END ========

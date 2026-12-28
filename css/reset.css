@@ -1,162 +1,77 @@
-/* ======== [1/2] 全域盒模型重置與 iPhone 安全區基礎設定 (Reset + Safe-area + 觸控優化) ======== */
-*,
-*::before,
-*::after {
+/* ======== [1/1] CSS Reset ======== */
+*, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  -webkit-tap-highlight-color: transparent;
 }
 
 html {
-  height: 100%;
-  width: 100%;
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  height: 100%;
 }
 
 body {
-  height: 100%;
-  width: 100%;
-  min-height: 100dvh;
-  background: var(--bg);
-  color: var(--text);
   font-family: var(--font-sans);
-  font-size: var(--fs-md);
-  line-height: var(--lh-normal);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  height: 100%;
   overflow: hidden;
-  overscroll-behavior: none;
-  touch-action: manipulation;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  padding-top: var(--safe-top);
-  padding-bottom: var(--safe-bottom);
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
-#app {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-top: var(--safe-top);
-  padding-bottom: var(--safe-bottom);
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
-}
-
-img,
-svg,
-video,
-canvas,
-iframe {
-  display: block;
-  max-width: 100%;
-}
-
-iframe {
-  border: 0;
-  background: #ffffff;
-}
-
-ul,
-ol {
-  list-style: none;
-}
-
-a {
-  color: var(--pri);
-  text-decoration: none;
-}
-
-a:hover {
-  text-decoration: underline;
-}
-/* ======== [1/2] END ======== */
-
-/* ======== [2/2] 表單、按鈕、表格重置與無障礙媒體查詢 (iOS 防縮放 + 鍵盤焦點) ======== */
-button,
-input,
-select,
-textarea {
+button, input, select, textarea {
   font: inherit;
   color: inherit;
-  background: transparent;
-  border: 0;
+  border: none;
+  background: none;
   outline: none;
-  appearance: none;
-  -webkit-appearance: none;
-  border-radius: 0;
 }
 
 button {
   cursor: pointer;
   touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
-button:disabled {
-  cursor: not-allowed;
+a {
+  color: var(--accent);
+  text-decoration: none;
 }
 
-textarea {
-  resize: none;
+ul, ol {
+  list-style: none;
 }
 
-input[type="checkbox"],
-input[type="radio"] {
-  appearance: auto;
-  -webkit-appearance: auto;
-  width: 18px;
-  height: 18px;
-  accent-color: var(--pri);
-  cursor: pointer;
+img, video, canvas {
+  max-width: 100%;
+  display: block;
 }
 
-input[type="file"] {
-  display: none;
-}
-
-table {
-  border-collapse: collapse;
-  border-spacing: 0;
+iframe {
+  border: none;
   width: 100%;
+  height: 100%;
 }
 
-th,
-td {
-  text-align: left;
-  vertical-align: top;
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-[hidden] {
-  display: none !important;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-/* 避免 iOS Safari 聚焦輸入框時自動放大 */
-@supports (-webkit-touch-callout: none) {
-  input,
-  select,
-  textarea {
-    font-size: max(16px, 1rem);
-  }
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
 }
 
-/* 減少動態偏好 */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
-/* ======== [2/2] END ======== */
+/* ======== [1/1] END ======== */
+
+html, body { overflow: hidden !important; height: 100%; max-height: 100dvh; }

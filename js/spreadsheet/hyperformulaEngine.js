@@ -1,56 +1,36 @@
-// ======== [1/2] HyperFormula 公式引擎封裝（支援 Excel/Google 常用公式） ========
-let hfInstance = null;
-let hfAvailable = false;
+// ======== [1/1] HyperFormula Engine (CDN) ========
+let HF = null;
+let instance = null;
 
-export function initHyperFormula(sheetData = []) {
-  if (!window.HyperFormula || typeof window.HyperFormula.buildFromSheets !== "function") {
-    hfAvailable = false;
-    return null;
-  }
-  try {
-    hfInstance = window.HyperFormula.buildFromSheets(
-      { Sheet1: sheetData },
-      { licenseKey: "gpl-v3" }
+export async function createEngine(data) {
+  if (!HF) {
+    const mod = await import(
+      "https://cdn.jsdelivr.net/npm/hyperformula@2.7.1/dist/hyperformula.mjs"
     );
-    hfAvailable = true;
-    return hfInstance;
-  } catch {
-    hfAvailable = false;
-    return null;
+    HF = mod.HyperFormula || mod.default?.HyperFormula || mod.default;
   }
-}
-
-export function setCellFormula(row, col, formula) {
-  if (!hfInstance) return null;
-  try {
-    hfInstance.setCellContents({ sheet: 0, col, row }, [[formula]]);
-    return hfInstance.getCellValue({ sheet: 0, col, row });
-  } catch {
-    return "#ERROR!";
+  if (instance) {
+    instance.destroy();
+    instance = null;
   }
+  // data: 2D array
+  instance = HF.buildFromArray(data || [[""]], {
+    licenseKey: "gpl-v3",
+  });
+  return instance;
 }
 
 export function getCellValue(row, col) {
-  if (!hfInstance) return "";
+  if (!instance) return null;
   try {
-    const val = hfInstance.getCellValue({ sheet: 0, col, row });
-    return val ?? "";
+    return instance.getCellValue({ sheet: 0, row, col });
   } catch {
-    return "#ERROR!";
+    return null;
   }
 }
-// ======== [1/2] END ========
 
-// ======== [2/2] 公式引擎狀態與重建 ========
-export function isHyperFormulaReady() {
-  return hfAvailable && Boolean(hfInstance);
+export function setCell(row, col, value) {
+  if (!instance) return;
+  instance.setCellContents({ sheet: 0, row, col }, [[value]]);
 }
-
-export function destroyHyperFormula() {
-  if (hfInstance && typeof hfInstance.destroy === "function") {
-    try { hfInstance.destroy(); } catch {}
-  }
-  hfInstance = null;
-  hfAvailable = false;
-}
-// ======== [2/2] END ========
+// ======== [1/1] END ========

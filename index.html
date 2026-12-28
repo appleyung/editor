@@ -1,244 +1,294 @@
-<!-- ======== [1/6] 頁面宣告與首頁基礎樣式與變數 (iPhone Safe-area + 主題) ======== -->
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#f5f6f8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Web Visual IDE — 多語言診斷、可視化編輯、翻譯與試算表</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Web Visual IDE</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/variables.css" />
   <link rel="stylesheet" href="css/reset.css" />
-  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/layout.css?v=26" />
   <link rel="stylesheet" href="css/editor.css" />
-  <link rel="stylesheet" href="css/preview.css" />
+  <link rel="stylesheet" href="css/preview.css?v=14" />
   <link rel="stylesheet" href="css/snippets.css" />
   <link rel="stylesheet" href="css/diagnose.css" />
   <link rel="stylesheet" href="css/translate.css" />
   <link rel="stylesheet" href="css/spreadsheet.css" />
   <link rel="stylesheet" href="css/zip.css" />
+  <script src="js/diag/dict/html.js"></script>
+  <script src="js/diag/dict/css.js"></script>
+  <script src="js/diag/dict/javascript.js"></script>
+  <script src="js/diag/dict/python.js"></script>
+  <script src="js/diag/dict/cmdBat.js"></script>
+  <script src="js/diag/dict/powershell.js"></script>
+  <script src="js/diag/dict/swift.js"></script>
+  <script src="js/diag/dict/csharp.js"></script>
+  <script src="js/diag/dict/cpp.js"></script>
+  <script src="js/diag/dict/rust.js"></script>
+  <script src="js/diag/dict/dll.js"></script>
+  <script src="js/diag/dictionaries.js"></script>
+  <script src="js/diag/linter.js?v=23"></script>
+  <script src="js/diag/highlighter.js?v=13"></script>
   <style>
-    :root {
-      --bg: #0b0f19; --card: #111827; --card-bd: #1e293b; --pri: #3b82f6;
-      --text: #f8fafc; --muted: #94a3b8; --danger: #ef4444;
-      --success: #22c55e; --warn: #f59e0b;
-      --safe-top: env(safe-area-inset-top, 0px);
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
-      --safe-left: env(safe-area-inset-left, 0px);
-      --safe-right: env(safe-area-inset-right, 0px);
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      height: 100%; width: 100%; overflow: hidden;
-      background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
-      padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
-      padding-left: var(--safe-left); padding-right: var(--safe-right);
-      overscroll-behavior: none; touch-action: manipulation;
-    }
-    button, input, select, textarea { font-family: inherit; font-size: inherit; }
-    button { min-height: 44px; min-width: 44px; cursor: pointer; }
-    :focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
-    .skip-link { position: absolute; left: -9999px; top: 0; background: var(--pri); color: #fff; padding: 8px 12px; z-index: 9999; }
-    .skip-link:focus { left: 8px; top: 8px; }
+  .tok-kw { color: #cba6f7; font-weight: 600; }
+  .tok-str { color: #a6e3a1; }
+  .tok-cmt { color: #6c7086; font-style: italic; }
+  .tok-num { color: #fab387; }
+  .tok-tag { color: #89b4fa; }
+  .tok-attr { color: #f9e2af; }
+  .tok-prop { color: #89dceb; }
+  .tok-punc { color: #9399b2; }
+  .tok-op { color: #f5c2e7; }
+  #editorContainer { background: #1e1e2e !important; }
   </style>
 </head>
-<!-- ======== [1/6] END ======== -->
-
-<!-- ======== [2/6] 主體頂部列與工具切換 (頂欄操作、語言、深色模式、工具順序) ======== -->
 <body>
-  <a href="#mainWorkspace" class="skip-link">跳至主要內容</a>
+  <a class="skip-link" href="#mainWorkspace">跳至主要內容</a>
+
   <div id="app">
-    <header class="topbar" role="banner">
-      <div class="logo">Web Visual IDE <span>PWA</span></div>
-      <nav class="top-actions" aria-label="主要操作">
-        <button type="button" id="btnShortcuts" title="快捷鍵一覽 (Ctrl/Cmd+Shift+P)">快捷鍵</button>
-        <button type="button" id="btnTheme" title="切換深色／淺色模式">主題</button>
-        <select id="selLang" aria-label="介面語言">
-          <option value="zh-TW" selected>繁體中文</option>
-          <option value="en">English</option>
-        </select>
-        <button type="button" id="btnUpload">上傳檔案</button>
-        <button type="button" id="btnExport">匯出／下載</button>
+    <!-- Top nav (like reference) -->
+    <header class="top-bar" role="banner">
+      <div class="top-bar-left">
+        <button type="button" class="nav-link" id="btnTheme" data-i18n="toolbar.theme">主題</button>
+        <button type="button" class="nav-link" id="btnLang">繁體中文</button>
+        <button type="button" class="nav-link" id="btnOpen" data-i18n="toolbar.open">上傳檔案</button>
+        <button type="button" class="nav-link" id="btnExport" data-i18n="toolbar.export">匯出 / 下載</button>
+      </div>
+      <div class="top-bar-divider" aria-hidden="true"></div>
+      <nav class="tool-tabs" id="toolTabs" aria-label="工具分類">
+        <button type="button" class="tool-tab active" data-tool="htmlJs">HTML+CSS+JS</button>
+        <button type="button" class="tool-tab" data-tool="python">Python</button>
+        <button type="button" class="tool-tab" data-tool="cmdBat">CMD/BAT</button>
+        <button type="button" class="tool-tab" data-tool="powershell">PowerShell</button>
+        <button type="button" class="tool-tab" data-tool="swift">Swift</button>
+        <button type="button" class="tool-tab" data-tool="csharp">C#</button>
+        <button type="button" class="tool-tab" data-tool="cpp">C++</button>
+        <button type="button" class="tool-tab" data-tool="rust">Rust</button>
+        <button type="button" class="tool-tab" data-tool="dll">DLL</button>
+        <button type="button" class="tool-tab" data-tool="translate" data-i18n="toolbar.translate">翻譯</button>
+        <button type="button" class="tool-tab" data-tool="spreadsheet" data-i18n="toolbar.spreadsheet">試算表</button>
+        <button type="button" class="tool-tab" data-tool="zip">ZIP</button>
       </nav>
     </header>
 
-    <nav class="tool-tabs" role="tablist" aria-label="工具切換">
-      <button type="button" class="tool-tab active" data-tool="html" role="tab" aria-selected="true">HTML+CSS+JS</button>
-      <button type="button" class="tool-tab" data-tool="python" role="tab" aria-selected="false">Python</button>
-      <button type="button" class="tool-tab" data-tool="cmdbat" role="tab" aria-selected="false">CMD/BAT</button>
-      <button type="button" class="tool-tab" data-tool="powershell" role="tab" aria-selected="false">PowerShell</button>
-      <button type="button" class="tool-tab" data-tool="swift" role="tab" aria-selected="false">Swift/Xcode</button>
-      <button type="button" class="tool-tab" data-tool="csharp" role="tab" aria-selected="false">C#</button>
-      <button type="button" class="tool-tab" data-tool="cpp" role="tab" aria-selected="false">C++</button>
-      <button type="button" class="tool-tab" data-tool="rust" role="tab" aria-selected="false">Rust</button>
-      <button type="button" class="tool-tab" data-tool="dll" role="tab" aria-selected="false">DLL</button>
-      <button type="button" class="tool-tab" data-tool="translate" role="tab" aria-selected="false">即時翻譯</button>
-      <button type="button" class="tool-tab" data-tool="spreadsheet" role="tab" aria-selected="false">試算表</button>
-      <button type="button" class="tool-tab" data-tool="zip" role="tab" aria-selected="false">ZIP</button>
-    </nav>
-<!-- ======== [2/6] END ======== -->
+    <!-- Export sheet -->
+    <div id="exportSheet" class="export-sheet" hidden>
+      <div class="export-sheet-panel">
+        <div class="export-sheet-title" data-i18n="export.title">匯出 / 下載</div>
+        <button type="button" class="export-opt" data-export="copy" data-i18n="export.copy">複製程式碼</button>
+        <button type="button" class="export-opt" data-export="native" data-i18n="export.native">下載為專用副檔名</button>
+        <button type="button" class="export-opt" data-export="txt">.txt</button>
+        <button type="button" class="export-opt" data-export="md">.md</button>
+        <button type="button" class="export-opt" data-export="json">.json</button>
+        <button type="button" class="export-opt export-cancel" data-export="cancel" data-i18n="export.cancel">取消</button>
+      </div>
+    </div>
 
-<!-- ======== [3/6] 主要工作區：編輯器與預覽框架 (檔案分頁、工具列、上下/左右版面) ======== -->
-    <main id="mainWorkspace" class="workspace" role="main">
-      <section class="panel-editor" aria-label="程式碼編輯器">
-        <div class="file-tabs" role="tablist" aria-label="檔案分頁">
-          <button type="button" class="file-tab active" data-file="html">index.html</button>
-          <button type="button" class="file-tab" data-file="css">style.css</button>
-          <button type="button" class="file-tab" data-file="js1">script1.js</button>
-          <button type="button" class="file-tab" data-file="js2">script2.js</button>
-          <button type="button" class="file-tab" data-file="js3">script3.js</button>
-          <button type="button" class="file-tab" data-file="py">main.py</button>
+    <div class="editor-chrome" id="editorChrome">
+      <div class="file-tabs" id="fileTabs" role="tablist"></div>
+      <div class="editor-actions">
+        <button type="button" class="text-btn" id="btnSnippet" data-i18n="toolbar.snippet">Snippet</button>
+        <button type="button" class="text-btn" id="btnFormat" data-i18n="toolbar.format">整理縮排</button>
+        <button type="button" class="text-btn" id="btnLoadTemplate" data-i18n="toolbar.template">載入範本</button>
+        <button type="button" class="text-btn" id="btnMonaco" data-i18n="toolbar.monaco">切換 Monaco</button>
+      </div>
+    </div>
+
+    <div class="main-workspace" id="mainWorkspace">
+      <!-- Editor card -->
+      <section class="editor-card" aria-label="編輯器">
+        <div class="editor-container" id="editorContainer">
+          <div class="editor-placeholder"><span>載入編輯器中…</span></div>
         </div>
-        <div id="editorToolbar" class="editor-toolbar">
-          <button type="button" id="btnSnippet">Snippet</button>
-          <button type="button" id="btnFormat">格式化</button>
-          <button type="button" id="btnDiagnose">診斷</button>
-          <button type="button" id="btnRunTest">模擬測試</button>
-          <button type="button" id="btnEditorMode">切換 Monaco</button>
+        <div class="editor-status" id="editorStatus">
+          <span class="lang-label" id="statusLang">HTML</span>
+          <span id="statusPos">Ln 1, Col 1</span>
+          <span id="statusSize">0 B</span>
         </div>
-        <div id="editorContainer" class="editor-container" aria-label="編輯區"></div>
+        <div class="props-bar" id="propsBarInner" style="display:none"></div>
+        <div class="diagnose-panel" id="diagnosePanel">
+          <div class="diagnose-header">
+            <span>診斷結果</span>
+            <button type="button" class="text-btn" id="btnCloseDiagnose">收起</button>
+          </div>
+          <div class="diagnose-tabs" id="diagnoseTabs"></div>
+          <div class="diagnose-body" id="diagnoseBody">
+            <div class="diag-empty">尚未執行診斷</div>
+          </div>
+        </div>
       </section>
 
-      <section class="panel-preview" aria-label="預覽與模擬測試">
+      <!-- Props when selecting element in visual editor -->
+      <div class="props-bar" id="propsBar">
+        <div style="display:flex;width:100%;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong id="propsTag">元素</strong>
+          <button type="button" class="text-btn" id="btnCloseProps">關閉屬性</button>
+        </div>
+        <label>id <input id="propId" type="text" /></label>
+        <label>文字 <input id="propText" type="text" /></label>
+        <label>href <input id="propHref" type="text" placeholder="https://..." /></label>
+        <label>onclick <input id="propOnclick" type="text" placeholder="alert(1)" /></label>
+        <label>left <input id="propLeft" type="text" placeholder="0px" style="max-width:72px" /></label>
+        <label>top <input id="propTop" type="text" placeholder="0px" style="max-width:72px" /></label>
+        <label>width <input id="propWidth" type="text" placeholder="auto" style="max-width:72px" /></label>
+        <label>position
+          <select id="propPos">
+            <option value="">（預設）</option>
+            <option value="static">static</option>
+            <option value="relative">relative</option>
+            <option value="absolute">absolute</option>
+            <option value="fixed">fixed</option>
+          </select>
+        </label>
+        <label>背景 <input id="propBg" type="color" value="#2563eb" /></label>
+        <label>顏色 <input id="propColor" type="color" value="#ffffff" /></label>
+        <button type="button" class="text-btn" id="btnApplyProps">套用到程式碼</button>
+        <span style="font-size:11px;color:#64748b;width:100%">提示：預覽內長按元素約 2 秒後可拖動位置</span>
+      </div>
+
+      <!-- Preview: left mobile | right desktop -->
+      <section class="preview-card" aria-label="預覽">
         <div class="preview-toolbar">
-          <button type="button" id="btnResponsive">桌面／手機預覽</button>
-          <button type="button" id="btnZoomIn">放大</button>
-          <button type="button" id="btnZoomOut">縮小</button>
-          <button type="button" id="btnResetPos">重設位置</button>
-          <label class="grid-select">格線：
-            <select id="selGridSize">
-              <option value="5">5px</option>
-              <option value="10" selected>10px</option>
-            </select>
-          </label>
-          <label class="fetch-toggle">
-            <input type="checkbox" id="chkAllowFetch" /> 允許 fetch
-          </label>
+          <button type="button" class="text-btn" id="btnPreviewRun" data-i18n="preview.run">重新預覽</button>
+          <button type="button" class="text-btn" id="btnGrid">格線</button>
+          <button type="button" class="text-btn mode-btn active" id="btnBrowseMode" data-mode="browse">瀏覽</button>
+          <button type="button" class="text-btn mode-btn" id="btnEditMode" data-mode="edit">編輯</button>
+          <button type="button" class="text-btn mode-btn" id="btnMoveMode" data-mode="move">移動</button>
+          <button type="button" class="text-btn" id="btnZoomIn">＋</button>
+          <button type="button" class="text-btn" id="btnZoomOut">－</button>
+          <span style="font-size:11px;color:#64748b;padding:6px;white-space:nowrap">左手機 · 右桌面</span>
         </div>
-        <div id="previewContainer" class="preview-container">
-          <iframe id="previewIframe" title="模擬測試預覽" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>        </div>
+        <div class="preview-frame-wrap" id="previewFrameWrap">
+          <div class="preview-pane" id="paneMobile">
+            <div class="preview-pane-label">手機（iPhone 17）</div>
+            <div class="preview-pane-body" id="mobilePaneBody">
+              <div class="device-frame mobile" id="deviceFrameMobile">
+                <iframe id="previewFrameMobile" title="手機預覽" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+              </div>
+            </div>
+          </div>
+          <div class="preview-pane" id="paneDesktop">
+            <div class="preview-pane-label">桌面</div>
+            <div class="preview-pane-body" id="desktopPaneBody">
+              <div class="device-frame desktop" id="deviceFrame">
+                <iframe id="previewFrame" title="桌面預覽" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
-    </main>
-<!-- ======== [3/6] END ======== -->
 
-<!-- ======== [4/6] 側邊面板：可視化元素樹、屬性面板與 Snippet 面板 (可視化編輯控制) ======== -->
-    <aside id="elementTreePanel" class="side-panel" aria-label="元素樹面板">
-      <div class="panel-header">元素樹 (0–4 層)</div>
-      <div id="elementTreeContainer" class="panel-body"></div>
-    </aside>
-
-    <aside id="propsPanel" class="side-panel" aria-label="屬性面板">
-      <div class="panel-header">屬性面板</div>
-      <div id="propsContainer" class="panel-body">
-        <label>ID <input type="text" id="propId" /></label>
-        <label>Class <input type="text" id="propClass" /></label>
-        <label>文字 <input type="text" id="propText" /></label>
-        <label>層數 (0–4)
-          <select id="propLayer">
-            <option value="0">0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-          </select>
-        </label>
-        <button type="button" id="btnLockElement">鎖定／解鎖</button>
-        <button type="button" id="btnHideElement">隱藏／顯示</button>
-      </div>
-    </aside>
-
-    <aside id="snippetPanel" class="side-panel" aria-label="Snippet 快速加入">
-      <div class="panel-header">Snippet 快速加入</div>
-      <div id="snippetContainer" class="panel-body"></div>
-    </aside>
-<!-- ======== [4/6] END ======== -->
-
-<!-- ======== [5/6] 工具面板：診斷、翻譯、試算表與 ZIP 區域 (切換顯示各功能區塊) ======== -->
-    <section id="diagnosePanel" class="tool-panel" aria-label="多語言診斷工具">
-      <div class="panel-header">
-        <span>診斷工具</span>
-        <button type="button" id="btnApplyFix">一鍵套用建議</button>
-      </div>
-      <div id="diagnoseOutput" class="panel-body"></div>
-    </section>
-
-    <section id="translatePanel" class="tool-panel" aria-label="即時翻譯">
-      <div class="translate-grid">
-        <div class="trans-box trans-zh">
-          <label>繁體中文</label>
-          <textarea id="txtZh" placeholder="輸入繁體中文..."></textarea>
+      <!-- Run console (Python / languages) -->
+      <section class="console-card" id="consoleCard" aria-label="執行結果">
+        <div class="console-toolbar">
+          <button type="button" class="text-btn active" id="btnRunCode">▶ 執行</button>
+          <button type="button" class="text-btn" id="btnClearConsole">清除</button>
+          <span id="consoleLang" style="font-size:12px;color:#64748b">Console</span>
         </div>
-        <div class="trans-right">
-          <div class="trans-box trans-en">
-            <label>English</label>
-            <textarea id="txtEn" placeholder="Enter English..."></textarea>
+        <div class="console-out" id="consoleOut">按「執行」顯示輸出…</div>
+        <div class="file-out-wrap" id="fileOutWrap">
+          <div class="preview-pane-label">虛擬檔案輸出（寫入會顯示喺呢度）</div>
+          <textarea id="fileOutPanel" class="file-out-panel" readonly placeholder="程式 open(...).write 嘅內容會出現喺呢度…"></textarea>
+        </div>
+      </section>
+    </div>
+
+    <!-- Hidden device mode toggle (logic still uses these) -->
+    <button type="button" id="btnDeviceMobile" class="visually-hidden" tabindex="-1">手機</button>
+
+    <!-- Tool panels -->
+    <aside class="tool-panel" id="translatePanel" aria-label="翻譯">
+      <div class="tool-panel-header">
+        <span>即時翻譯</span>
+        <button type="button" class="bubble-btn" data-close-panel="translatePanel">關閉</button>
+      </div>
+      <div class="tool-panel-body" style="padding:0;display:flex;flex-direction:column;height:100%;">
+        <div class="translate-grid" id="translateGrid">
+          <div class="translate-box zh">
+            <div class="translate-box-header"><span>繁體中文</span></div>
+            <textarea id="transZh" placeholder="輸入繁體中文…"></textarea>
+            <div class="translate-status" id="statusZh"></div>
           </div>
-          <div class="trans-box trans-id">
-            <label>Bahasa Indonesia</label>
-            <textarea id="txtId" placeholder="Masukkan Bahasa Indonesia..."></textarea>
+          <div class="translate-box en">
+            <div class="translate-box-header"><span>English</span></div>
+            <textarea id="transEn" placeholder="Enter English…"></textarea>
+            <div class="translate-status" id="statusEn"></div>
+          </div>
+          <div class="translate-box id">
+            <div class="translate-box-header"><span>Bahasa Indonesia</span></div>
+            <textarea id="transId" placeholder="Masukkan Bahasa Indonesia…"></textarea>
+            <div class="translate-status" id="statusId"></div>
           </div>
         </div>
       </div>
-      <div class="translate-actions">
-        <span id="translateStatus">待命（停手 2 秒後翻譯）</span>
-        <button type="button" id="btnEngineToggle">切換 ONNX 引擎</button>
+    </aside>
+
+    <aside class="tool-panel" id="spreadsheetPanel" aria-label="試算表">
+      <div class="tool-panel-header">
+        <span>試算表</span>
+        <button type="button" class="bubble-btn" data-close-panel="spreadsheetPanel">關閉</button>
       </div>
-    </section>
-
-    <section id="spreadsheetPanel" class="tool-panel" aria-label="CSV / Excel 試算表">
-      <div class="sheet-toolbar">
-        <button type="button" id="btnAddSheetTab">新增分頁</button>
-        <label>編碼／字碼頁：
-          <select id="selCodepage">
-            <option value="65001">65001 UTF-8</option>
-            <option value="950">950 Big5</option>
-            <option value="936">936 GBK</option>
-            <option value="932">932 日文</option>
-            <option value="949">949 韓文</option>
-            <option value="437">437 美式英文 OEM</option>
-          </select>
-        </label>
-        <label><input type="checkbox" id="chkBom" /> 加入 BOM</label>
+      <div class="tool-panel-body" id="spreadsheetBody">
+        <p style="color:var(--text-muted);font-size:13px;">上傳 CSV / XLS / XLSX 開始使用</p>
+        <input type="file" id="ssFileInput" accept=".csv,.xls,.xlsx,.tsv" multiple style="margin-top:12px;" />
       </div>
-      <div id="spreadsheetContainer" class="panel-body"></div>
-    </section>
-<!-- ======== [5/6] END ======== -->
+    </aside>
 
-<!-- ======== [6/6] 彈窗、ZIP 瀏覽區與 JS 入口 (快捷鍵提示、Modal、Script 載入) ======== -->
-    <section id="zipPanel" class="tool-panel" aria-label="ZIP 上傳與瀏覽">
-      <div class="panel-header">ZIP 內容清單</div>
-      <div id="zipContentList" class="panel-body"></div>
-    </section>
+    <aside class="tool-panel" id="zipPanel" aria-label="ZIP">
+      <div class="tool-panel-header">
+        <span>ZIP 瀏覽</span>
+        <button type="button" class="bubble-btn" data-close-panel="zipPanel">關閉</button>
+      </div>
+      <div class="tool-panel-body" id="zipBody">
+        <input type="file" id="zipFileInput" accept=".zip" />
+        <div class="zip-list" id="zipList" style="margin-top:12px;"></div>
+      </div>
+    </aside>
 
-    <div id="shortcutToast" class="shortcut-toast" role="status" aria-live="polite"></div>
-    <div id="modalContainer" class="modal-overlay" hidden></div>
-    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
-    <input type="file" id="hiddenFileInput" multiple hidden />
+    <div class="snippet-drawer" id="snippetDrawer">
+      <div class="snippet-handle" id="snippetHandle">
+        <div class="snippet-handle-bar"></div>
+      </div>
+      <div class="snippet-header">
+        <h3>Snippet</h3>
+        <button type="button" class="bubble-btn" id="btnCloseSnippet">關閉</button>
+      </div>
+      <div id="snippetContainer"></div>
+    </div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <div id="toastContainer" style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none;"></div>
+
+    <script src="emergency-boot.js?v=26"></script>
+
+  <script>
+  // emergency-fallback: if external boot failed, still show editor
+  (function(){
+    function tryBoot(){
+      if (window.__wviEmergency) return;
+      var host = document.getElementById("editorContainer");
+      if (!host) return;
+      if (host.querySelector("#codeEditor")) return;
+      host.innerHTML = "";
+      host.style.cssText = "display:flex;height:100%;";
+      var ta = document.createElement("textarea");
+      ta.id = "codeEditor";
+      ta.style.cssText = "flex:1;width:100%;height:100%;padding:12px;border:0;font:14px ui-monospace,monospace;background:#1e1e2e;color:#cdd6f4;";
+      ta.value = localStorage.getItem("wvi_fallback_html") || "<!DOCTYPE html>\\n<html>\\n<head><title>預覽</title></head>\\n<body>\\n<button>點我</button>\\n</body>\\n</html>";
+      ta.addEventListener("input", function(){ try{ localStorage.setItem("wvi_fallback_html", ta.value);}catch(e){} });
+      host.appendChild(ta);
+      console.warn("[WVI] external emergency-boot.js not loaded; using fallback editor");
+    }
+    setTimeout(tryBoot, 800);
+    setTimeout(tryBoot, 2000);
+  })();
+  </script>
 
 
-<pre id="jsErrorBox" style="position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#111;color:#f87171;font-size:11px;padding:6px;white-space:pre-wrap;max-height:40vh;overflow:auto;display:none;"></pre>
-<script type="module">
-  window.addEventListener("error", function (e) {
-    var box = document.getElementById("jsErrorBox");
-    box.style.display = "block";
-    box.textContent += "[Error] " + e.message + " @ " + (e.filename || "") + ":" + e.lineno + "\n";
-  });
-  window.addEventListener("unhandledrejection", function (e) {
-    var box = document.getElementById("jsErrorBox");
-    box.style.display = "block";
-    box.textContent += "[Rejection] " + (e.reason && e.reason.message ? e.reason.message : e.reason) + "\n";
-  });
-</script>
-
-
+  <script type="module" src="js/main.js?v=22"></script>
 </body>
 </html>
-<!-- ======== [6/6] END ======== -->
-

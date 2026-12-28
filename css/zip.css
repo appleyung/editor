@@ -1,186 +1,58 @@
-/* ======== [1/3] ZIP 面板容器、內容檔案清單與檔案項目樣式 ======== */
-#zipPanel {
-  display: none;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--card);
+/* ======== [1/1] ZIP Styles ======== */
+.zip-list {
+  font-size: 13px;
 }
 
-#zipPanel.active {
-  display: flex;
-}
-
-#zipContentList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.zip-file-item {
+.zip-entry {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  background: var(--bg);
-  border: 1px solid var(--card-bd);
   border-radius: var(--radius-sm);
-  font-size: var(--fs-sm);
-  color: var(--text);
-  transition: border-color var(--tr-fast), background var(--tr-fast);
+  cursor: pointer;
+  border: 1px solid transparent;
 }
 
-.zip-file-item:hover {
-  border-color: var(--pri);
-  background: var(--pri-soft);
+.zip-entry:hover {
+  background: var(--accent-soft);
+  border-color: var(--border);
 }
 
-.zip-file-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.zip-entry .icon {
+  width: 20px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.zip-entry .name {
   flex: 1;
-}
-
-.zip-file-name {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.zip-file-meta {
+.zip-entry .size {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
-.zip-file-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.zip-open-btn {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: var(--fs-xs);
-  background: var(--pri);
-  color: #ffffff;
-  border-color: var(--pri);
-  border-radius: var(--radius-xs);
-}
-
-.zip-open-btn:hover {
-  background: var(--pri-hover);
-}
-/* ======== [1/3] END ======== */
-
-/* ======== [2/3] 加密 ZIP 密碼輸入、解壓大小警告與防呆提示樣式 ======== */
-.zip-password-box {
+.zip-password-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-sm);
-  margin: 8px 10px;
-  flex-shrink: 0;
+  gap: 10px;
+  padding: 16px;
 }
 
-.zip-password-box label {
-  font-size: var(--fs-xs);
-  color: var(--warn);
-  font-weight: 700;
-}
-
-.zip-password-box input {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  background: var(--bg);
-  color: var(--text);
+.zip-password-form input {
+  padding: 10px 12px;
+  background: var(--bg-input);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
 }
 
-.zip-warning-banner {
-  padding: 8px 10px;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn);
-  border-radius: var(--radius-xs);
-  font-size: var(--fs-xs);
-  color: var(--text);
-  line-height: 1.45;
+.zip-password-form input:focus {
+  border-color: var(--border-focus);
 }
-
-.zip-error-banner {
-  padding: 8px 10px;
-  background: var(--danger-bg);
-  border: 1px solid var(--danger);
-  border-radius: var(--radius-xs);
-  font-size: var(--fs-xs);
-  color: var(--danger);
-  line-height: 1.45;
-}
-
-.zip-empty {
-  padding: 24px 12px;
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-
-.zip-summary-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--bg-elevated);
-  border-bottom: 1px solid var(--card-bd);
-  font-size: var(--fs-xs);
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-/* ======== [2/3] END ======== */
-
-/* ======== [3/3] 手機觸控調整與 ZIP 列表捲動優化樣式 ======== */
-@media (max-width: 860px) {
-  #zipContentList {
-    padding: 8px;
-    gap: 8px;
-  }
-
-  .zip-file-item {
-    padding: 10px;
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .zip-file-actions {
-    justify-content: flex-end;
-  }
-
-  .zip-open-btn {
-    min-height: 40px;
-    padding: 6px 14px;
-  }
-
-  .zip-password-box input {
-    font-size: 16px;
-    min-height: 44px;
-  }
-}
-/* ======== [3/3] END ======== */
+/* ======== [1/1] END ======== */

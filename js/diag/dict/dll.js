@@ -1,0 +1,2 @@
+window.WVI_DICT = window.WVI_DICT || {};
+window.WVI_DICT.dllKeywords = ["LIBRARY","EXPORTS","DESCRIPTION","HEAPSIZE","STACKSIZE","NAME","DATA","CODE","SECTIONS"];

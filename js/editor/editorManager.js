@@ -1,238 +1,332 @@
-// ======== [1/4] 編輯器管理器狀態、檔案映射與初始化 ========
-import { APP_CONFIG, VENDOR_PATHS } from "../config.js";
-import { showToast } from "../ui/toast.js";
-import { confirmRiskModal } from "../ui/modal.js";
+// ======== [1/3] Editor Manager — state + textarea fallback ========
+import {
+  DEFAULT_HTML, DEFAULT_CSS, DEFAULT_JS1,
+  DEFAULT_JS2, DEFAULT_JS3, DEFAULT_PY, DEBOUNCE, STORAGE_KEYS
+} from "../config.js";
+import { loadCodeMirror, langForFile } from "./cmLoader.js";
+import { loadMonaco, monacoLang, disposeMonaco } from "./monacoLoader.js";
 
-const fileBuffers = {
-  html: "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>預覽</title>\n</head>\n<body>\n  <button type=\"button\">點我</button>\n</body>\n</html>",
-  css: "body {\n  font-family: sans-serif;\n  padding: 16px;\n}",
-  js1: "console.log('JS1 loaded');",
-  js2: "// JS2 預留",
-  js3: "// JS3 預留",
-  py: "# Python 預設未載入 Pyodide\nprint('Hello from Python')",
+const content = {
+  html: DEFAULT_HTML, css: DEFAULT_CSS,
+  js1: DEFAULT_JS1, js2: DEFAULT_JS2, js3: DEFAULT_JS3, py: DEFAULT_PY,
 };
 
-const editorState = {
-  engine: APP_CONFIG.EDITOR.DEFAULT_ENGINE,
-  activeFile: "html",
-  instance: null,
-  monacoLoaded: false,
-  codemirrorLoaded: false,
-};
+let activeId = "html";
+let view = null;
+let monacoEditor = null;
+let textarea = null;
+let useMonaco = false;
+let useTextarea = false;
+let saveTimer = null;
+let cm = null;
 
-export function initEditorManager() {
-  const container = document.getElementById("editorContainer");
-  if (!container) return;
-
-  mountCodeMirrorFallback(container);
-  bindEditorModeButton();
-  bindFileChangeEvents();
-  bindToolbarActions();
-}
-
-export function getFileContent(fileId = editorState.activeFile) {
-  return fileBuffers[fileId] ?? "";
-}
-
-export function setFileContent(fileId, content) {
-  fileBuffers[fileId] = String(content ?? "");
-  if (fileId === editorState.activeFile && editorState.instance?.setValue) {
-    editorState.instance.setValue(fileBuffers[fileId]);
+export function getContent(id) {
+  if (id === activeId) {
+    if (useMonaco && monacoEditor) return monacoEditor.getValue();
+    if (view) return view.state.doc.toString();
+    if (textarea) return textarea.value;
   }
+  return content[id] ?? "";
 }
 
-export function getAllFiles() {
-  return { ...fileBuffers };
+export function setContent(id, val) {
+  content[id] = val;
+  if (id !== activeId) return;
+  if (useMonaco && monacoEditor) monacoEditor.setValue(val);
+  else if (view) {
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: val },
+    });
+  } else if (textarea) {
+    textarea.value = val;
+  }
+  scheduleSave();
 }
 
-export function getEditorEngine() {
-  return editorState.engine;
-}
-// ======== [1/4] END ========
-
-// ======== [2/4] CodeMirror 6 掛載（含輕量 fallback textarea 機制） ========
-function mountCodeMirrorFallback(container) {
-  container.innerHTML = "";
-  if (window.CodeMirror6 && typeof window.CodeMirror6.EditorView === "function") {
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
     try {
-      const { EditorView, basicSetup } = window.CodeMirror6;
-      const view = new EditorView({
-        doc: fileBuffers[editorState.activeFile],
-        extensions: [basicSetup],
-        parent: container,
-      });
-      editorState.instance = {
-        engine: "codemirror",
-        getValue: () => view.state.doc.toString(),
-        setValue: (v) => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: String(v ?? "") } }),
-        focus: () => view.focus(),
-        destroy: () => view.destroy(),
-      };
-      editorState.codemirrorLoaded = true;
-      return;
-    } catch (err) {
-      console.warn("CodeMirror 6 初始化失敗，改用 fallback:", err);
+      content[activeId] = getContent(activeId);
+      const payload = JSON.stringify(content);
+      if (payload.length > 10 * 1024 * 1024) {
+        window.__wvi?.showToast?.("草稿超過 10MB，請手動匯出", "error");
+        return;
+      }
+      localStorage.setItem(STORAGE_KEYS.drafts, payload);
+    } catch (e) {
+      console.warn("[editor] save failed", e);
     }
+  }, DEBOUNCE.draftSave);
+}
+
+function loadDrafts() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.drafts);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    Object.keys(content).forEach((k) => {
+      if (typeof data[k] === "string") content[k] = data[k];
+    });
+  } catch {}
+}
+
+function updateStatus() {
+  const text = getContent(activeId);
+  let ln = 1, col = 1;
+  if (useMonaco && monacoEditor) {
+    const pos = monacoEditor.getPosition();
+    if (pos) { ln = pos.lineNumber; col = pos.column; }
+  } else if (view) {
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    ln = line.number;
+    col = head - line.from + 1;
+  } else if (textarea) {
+    const pos = textarea.selectionStart || 0;
+    const lines = text.slice(0, pos).split("\n");
+    ln = lines.length;
+    col = lines[lines.length - 1].length + 1;
   }
+  const posEl = document.getElementById("statusPos");
+  const sizeEl = document.getElementById("statusSize");
+  if (posEl) posEl.textContent = `Ln ${ln}, Col ${col}`;
+  if (sizeEl) {
+    const bytes = new Blob([text]).size;
+    sizeEl.textContent = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
+  }
+}
 
-  const ta = document.createElement("textarea");
-  ta.id = "editorFallbackTextarea";
-  ta.value = fileBuffers[editorState.activeFile];
-  ta.spellcheck = false;
-  ta.style.cssText = `
-    width: 100%; height: 100%; border: 0; outline: none; resize: none;
-    padding: 10px; background: var(--bg); color: var(--text);
-    font-family: var(--font-mono); font-size: 13.5px; line-height: 1.55;
-    tab-size: 2; white-space: pre; overflow: auto;
-  `;
-  container.appendChild(ta);
+function requestPreview() {
+  if (["html", "css", "js1", "js2", "js3"].includes(activeId)) {
+    clearTimeout(window.__previewDebounce);
+    window.__previewDebounce = setTimeout(() => {
+      window.dispatchEvent(new CustomEvent("app:preview-run-request"));
+    }, DEBOUNCE.previewSync);
+  }
+}
+// ======== [1/3] END ========
 
-  ta.addEventListener("input", () => {
-    fileBuffers[editorState.activeFile] = ta.value;
-    window.dispatchEvent(new CustomEvent("app:editor-change", {
-      detail: { file: editorState.activeFile, content: ta.value }
-    }));
+// ======== [2/3] Builders ========
+function destroyCurrent() {
+  if (view) { try { view.destroy(); } catch {} view = null; }
+  if (monacoEditor) { try { disposeMonaco(monacoEditor); } catch {} monacoEditor = null; }
+  textarea = null;
+  const host = document.getElementById("editorContainer");
+  if (host) host.innerHTML = "";
+}
+
+/** Always-available fallback so UI never stays stuck on loading */
+function buildTextarea() {
+  destroyCurrent();
+  const host = document.getElementById("editorContainer");
+  if (!host) return;
+  textarea = document.createElement("textarea");
+  textarea.id = "codeEditor";
+  textarea.spellcheck = false;
+  textarea.setAttribute("aria-label", "程式碼編輯器");
+  const mobile = window.matchMedia("(max-width: 768px)").matches;
+  textarea.style.cssText = [
+    "width:100%", "height:100%", "padding:12px 14px", "border:none",
+    "resize:none", "background:var(--bg-secondary)", "color:var(--text-primary)",
+    "font-family:var(--font-mono)", `font-size:${mobile ? 16 : 13}px`,
+    "line-height:1.55", "tab-size:2", "outline:none", "box-sizing:border-box",
+  ].join(";");
+  textarea.value = content[activeId] ?? "";
+  textarea.addEventListener("input", () => {
+    content[activeId] = textarea.value;
+    scheduleSave();
+    requestPreview();
+    updateStatus();
   });
-
-  editorState.instance = {
-    engine: "codemirror-fallback",
-    getValue: () => ta.value,
-    setValue: (v) => { ta.value = String(v ?? ""); },
-    focus: () => ta.focus(),
-    destroy: () => ta.remove(),
-  };
-}
-// ======== [2/4] END ========
-
-// ======== [3/4] 卸載與切換引擎邏輯 ========
-function unmountCurrentEditor() {
-  if (editorState.instance?.destroy) {
-    try { editorState.instance.destroy(); } catch {}
-  }
-  editorState.instance = null;
-  const container = document.getElementById("editorContainer");
-  if (container) container.innerHTML = "";
-}
-
-function bindEditorModeButton() {
-  const btn = document.getElementById("btnEditorMode");
-  if (!btn) return;
-
-  btn.addEventListener("click", () => {
-    const next = editorState.engine === "codemirror" ? "monaco" : "codemirror";
-    if (next === "monaco") {
-      confirmRiskModal({
-        title: "切換至 Monaco 編輯器",
-        message: "Monaco 體積較大，切換時會卸載 CodeMirror 6 並釋放記憶體。\n如非必要，建議手機保持使用 CodeMirror 6。",
-        confirmText: "載入 Monaco",
-        onConfirm: () => switchEditorEngine("monaco"),
-      });
+  textarea.addEventListener("click", updateStatus);
+  textarea.addEventListener("keyup", updateStatus);
+  textarea.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    e.preventDefault();
+    const s = textarea.selectionStart, end = textarea.selectionEnd;
+    const v = textarea.value;
+    if (e.shiftKey) {
+      const ls = v.lastIndexOf("\n", s - 1) + 1;
+      if (v.slice(ls, ls + 2) === "  ") {
+        textarea.value = v.slice(0, ls) + v.slice(ls + 2);
+        textarea.selectionStart = textarea.selectionEnd = s - 2;
+      }
     } else {
-      switchEditorEngine("codemirror");
+      textarea.value = v.slice(0, s) + "  " + v.slice(end);
+      textarea.selectionStart = textarea.selectionEnd = s + 2;
     }
+    content[activeId] = textarea.value;
   });
+  host.appendChild(textarea);
+  useTextarea = true;
+  useMonaco = false;
+  updateStatus();
 }
 
-export function switchEditorEngine(targetEngine) {
-  if (targetEngine === editorState.engine) return;
-  unmountCurrentEditor();
-  editorState.engine = targetEngine;
-
-  if (targetEngine === "monaco") {
-    editorState.monacoLoaded = true;
-    editorState.codemirrorLoaded = false;
-    mountMonacoPlaceholder();
-    showToast("已切換至 Monaco（已卸載 CodeMirror 6）", "info");
-  } else {
-    editorState.codemirrorLoaded = true;
-    editorState.monacoLoaded = false;
-    mountCodeMirrorFallback(document.getElementById("editorContainer"));
-    showToast("已切換回 CodeMirror 6（已卸載 Monaco）", "info");
+async function buildCodeMirror() {
+  const host = document.getElementById("editorContainer");
+  if (!cm) {
+    if (host) {
+      const tip = host.querySelector(".editor-placeholder span");
+      if (tip) tip.textContent = "載入 CodeMirror 6…";
+    }
+    cm = await loadCodeMirror();
   }
+  // save textarea content before destroy
+  if (textarea) content[activeId] = textarea.value;
+  destroyCurrent();
+  if (!host) return;
 
-  const btn = document.getElementById("btnEditorMode");
-  if (btn) {
-    btn.textContent = editorState.engine === "codemirror" ? "切換 Monaco" : "切換 CodeMirror";
-  }
+  const langKey = langForFile(activeId);
+  const langExt = cm.langExt[langKey] || cm.langExt.javascript;
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+
+  const extensions = [
+    cm.basicSetup,
+    langExt,
+    cm.history(),
+    cm.keymap.of([...cm.defaultKeymap, ...cm.historyKeymap, cm.indentWithTab]),
+    cm.EditorView.updateListener.of((u) => {
+      if (u.docChanged) {
+        content[activeId] = u.state.doc.toString();
+        scheduleSave();
+        requestPreview();
+      }
+      if (u.selectionSet || u.docChanged) updateStatus();
+    }),
+    cm.EditorView.theme({
+      "&": { height: "100%", fontSize: "13px" },
+      ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.55" },
+    }),
+  ];
+  if (isDark) extensions.push(cm.oneDark);
+
+  const state = cm.EditorState.create({
+    doc: content[activeId] ?? "",
+    extensions,
+  });
+  view = new cm.EditorView({ state, parent: host });
+  useMonaco = false;
+  useTextarea = false;
+  updateStatus();
 }
-// ======== [3/4] END ========
 
-// ======== [4/4] Monaco 預留掛載、檔案切換同步與工具列事件 ========
-function mountMonacoPlaceholder() {
-  const container = document.getElementById("editorContainer");
-  if (!container) return;
-  if (window.monaco && typeof window.monaco.editor?.create === "function") {
-    const ed = window.monaco.editor.create(container, {
-      value: fileBuffers[editorState.activeFile],
-      language: mapFileLanguage(editorState.activeFile),
-      theme: "vs-dark",
-      automaticLayout: true,
-    });
-    ed.onDidChangeModelContent(() => {
-      fileBuffers[editorState.activeFile] = ed.getValue();
-      window.dispatchEvent(new CustomEvent("app:editor-change", {
-        detail: { file: editorState.activeFile, content: ed.getValue() }
-      }));
-    });
-    editorState.instance = {
-      engine: "monaco",
-      getValue: () => ed.getValue(),
-      setValue: (v) => ed.setValue(String(v ?? "")),
-      focus: () => ed.focus(),
-      destroy: () => ed.dispose(),
-    };
+async function buildMonaco() {
+  if (textarea) content[activeId] = textarea.value;
+  if (view) content[activeId] = view.state.doc.toString();
+  destroyCurrent();
+  const host = document.getElementById("editorContainer");
+  if (!host) return;
+  host.innerHTML = '<div class="editor-placeholder"><span>載入 Monaco…</span></div>';
+
+  const monaco = await loadMonaco();
+  host.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "monaco-editor-host";
+  div.style.cssText = "height:100%;width:100%";
+  host.appendChild(div);
+
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  monacoEditor = monaco.editor.create(div, {
+    value: content[activeId] ?? "",
+    language: monacoLang(activeId),
+    theme: isDark ? "vs-dark" : "vs",
+    automaticLayout: true,
+    fontSize: 13,
+    fontFamily: "JetBrains Mono, Fira Code, Consolas, monospace",
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    tabSize: 2,
+    wordWrap: "on",
+  });
+  monacoEditor.onDidChangeModelContent(() => {
+    content[activeId] = monacoEditor.getValue();
+    scheduleSave();
+    requestPreview();
+    updateStatus();
+  });
+  monacoEditor.onDidChangeCursorPosition(updateStatus);
+  useMonaco = true;
+  useTextarea = false;
+  updateStatus();
+}
+
+function switchFile(id) {
+  content[activeId] = getContent(activeId);
+  activeId = id;
+  if (useMonaco && monacoEditor) {
+    const model = window.monaco.editor.createModel(
+      content[id] ?? "", monacoLang(id)
+    );
+    monacoEditor.setModel(model);
+  } else if (view && cm) {
+    buildCodeMirror().catch(() => buildTextarea());
+    return;
+  } else if (textarea) {
+    textarea.value = content[id] ?? "";
+  }
+  updateStatus();
+}
+// ======== [2/3] END ========
+
+// ======== [3/3] Public API ========
+export function format() {
+  let out = getContent(activeId).trimEnd() + "\n";
+  setContent(activeId, out);
+  window.__wvi?.showToast?.("已格式化", "success");
+}
+
+export async function toggleMonaco() {
+  content[activeId] = getContent(activeId);
+  if (useMonaco) {
+    window.__wvi?.showToast?.("切換回 CodeMirror…", "info");
+    try {
+      await buildCodeMirror();
+      window.__wvi?.showToast?.("已切回 CodeMirror 6", "success");
+    } catch {
+      buildTextarea();
+      window.__wvi?.showToast?.("CM 失敗，使用簡易編輯器", "error");
+    }
     return;
   }
-  mountCodeMirrorFallback(container);
-}
-
-function mapFileLanguage(fileId) {
-  if (fileId === "html") return "html";
-  if (fileId === "css") return "css";
-  if (fileId === "py") return "python";
-  return "javascript";
-}
-
-function bindFileChangeEvents() {
-  window.addEventListener("app:file-change", (e) => {
-    const file = e.detail?.file;
-    if (!file) return;
-    editorState.activeFile = file;
-    if (editorState.instance?.setValue) {
-      editorState.instance.setValue(fileBuffers[file] ?? "");
-    }
-  });
-}
-
-function bindToolbarActions() {
-  const btnFormat = document.getElementById("btnFormat");
-  if (btnFormat) {
-    btnFormat.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("app:format-request", {
-        detail: { file: editorState.activeFile, content: getFileContent() }
-      }));
-    });
-  }
-  const btnDiagnose = document.getElementById("btnDiagnose");
-  if (btnDiagnose) {
-    btnDiagnose.addEventListener("click", () => {
-      const panel = document.getElementById("diagnosePanel");
-      if (panel) {
-        const isOpen = panel.classList.toggle("active");
-        btnDiagnose.textContent = isOpen ? "收起診斷" : "診斷";
-      }
-      window.dispatchEvent(new CustomEvent("app:diagnose-request", {
-        detail: { file: editorState.activeFile, content: getFileContent() }
-      }));
-    });
-  }
-  const btnRunTest = document.getElementById("btnRunTest");
-  if (btnRunTest) {
-    btnRunTest.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("app:run-test"));
-    });
+  const ok = confirm(
+    "切換至 Monaco 會下載約 3–5 MB 資源。確定繼續？"
+  );
+  if (!ok) return;
+  window.__wvi?.showToast?.("載入 Monaco 中…", "info");
+  try {
+    await buildMonaco();
+    window.__wvi?.showToast?.("已切換至 Monaco", "success");
+  } catch (e) {
+    console.error(e);
+    window.__wvi?.showToast?.("Monaco 載入失敗", "error");
+    try { await buildCodeMirror(); } catch { buildTextarea(); }
   }
 }
 
-export { editorState, fileBuffers };
-// ======== [4/4] END ========
+export async function init() {
+  loadDrafts();
+  // 1) Show usable editor immediately (never stuck on loading)
+  buildTextarea();
+  window.__wvi.editor = { getContent, setContent, format, toggleMonaco };
+  window.addEventListener("app:file-switch", (e) => switchFile(e.detail.id));
+
+  // 2) Upgrade to CodeMirror in background
+  try {
+    window.__wvi?.showToast?.("正在載入 CodeMirror 6…", "info", 2000);
+    await buildCodeMirror();
+    window.__wvi?.showToast?.("CodeMirror 6 已就緒", "success");
+  } catch (e) {
+    console.error("[editor] CM load failed", e);
+    if (!textarea) buildTextarea();
+    window.__wvi?.showToast?.(
+      "CodeMirror 載入失敗，已使用簡易編輯器（可稍後重試）",
+      "error",
+      5000
+    );
+  }
+}
+
+export { content };
+// ======== [3/3] END ========

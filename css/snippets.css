@@ -1,229 +1,120 @@
-/* ======== [1/3] Snippet 面板容器、分類與泡泡按鈕樣式 ======== */
-#snippetPanel {
-  width: 280px;
+/* ======== [1/1] Snippets Styles ======== */
+.snippet-drawer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  height: 55dvh;
+  max-height: 88dvh;
+  min-height: 160px;
+  box-shadow: 0 -8px 30px rgba(0,0,0,0.3);
+  transform: translateY(100%);
+  transition: transform 0.3s ease;
+}
+
+.snippet-drawer.open {
+  transform: translateY(0);
+}
+
+.snippet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+  cursor: grab;
+  touch-action: none;
   flex-shrink: 0;
-  background: var(--card);
-  border: 1px solid var(--card-bd);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
 }
-#snippetContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
+
+.snippet-handle-bar {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--text-muted);
+  opacity: 0.5;
 }
-.snippet-category {
-  border: 1px solid var(--card-bd);
-  border-radius: 14px;
-  background: var(--bg);
-  overflow: hidden;
-}
-.snippet-category-header {
+
+.snippet-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  user-select: none;
+  padding: 4px 14px 10px;
+  flex-shrink: 0;
 }
-.snippet-category-body {
+
+.snippet-header h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#snippetContainer {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 12px 16px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.snippet-group {
+  margin-bottom: 16px;
+}
+
+.snippet-group-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.snippet-list {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px;
 }
-.snippet-category.collapsed .snippet-category-body {
-  display: none;
-}
-.snippet-item {
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.snippet-item:hover {
-  border-color: var(--pri);
-  background: var(--pri-soft);
-  color: var(--pri);
-}
-/* ======== [1/3] END ======== */
 
-/* ======== [2/3] Snippet 參數化表單、自訂儲存與搜尋列 ======== */
-.snippet-search {
-  display: flex;
+.snippet-item {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--card-bd);
-  background: var(--bg-elevated);
-  flex-shrink: 0;
-}
-
-.snippet-search input {
-  flex: 1;
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: var(--fs-xs);
-  border-radius: var(--radius-xs);
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-tertiary);
   border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  min-height: 40px;
 }
 
-.snippet-param-form {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  margin: 6px;
+.snippet-item:hover,
+.snippet-item:active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
-.snippet-param-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
+@media (min-width: 769px) {
+  .snippet-drawer {
+    position: static;
+    transform: none;
+    height: auto;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+    border-top: none;
+    display: none;
+  }
 
-.snippet-param-form input {
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: var(--fs-xs);
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-}
-
-.snippet-param-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.snippet-param-actions button {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: var(--fs-xs);
-}
-
-.snippet-custom-add {
-  display: flex;
-  gap: 6px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--card-bd);
-  background: var(--bg);
-  flex-shrink: 0;
-}
-
-.snippet-custom-add input {
-  flex: 1;
-  min-height: 32px;
-  padding: 4px 8px;
-  font-size: var(--fs-xs);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xs);
-  background: var(--bg);
-  color: var(--text);
-}
-
-.snippet-custom-add button {
-  min-height: 32px;
-  padding: 4px 10px;
-  font-size: var(--fs-xs);
-  background: var(--pri);
-  color: #fff;
-  border-color: var(--pri);
-}
-/* ======== [2/3] END ======== */
-
-/* ======== [3/3] 手機底部抽屜與自訂 Snippet 泡泡按鈕 (可拖拉調高 + 內部捲動) ======== */
-@media (max-width: 860px) {
-  #snippetPanel.mobile-open {
-    position: fixed;
-    left: var(--safe-left);
-    right: var(--safe-right);
-    bottom: var(--safe-bottom);
-    width: auto;
-    height: 55dvh;
-    min-height: 160px;
-    max-height: 88dvh;
-    border-radius: 20px 20px 0 0;
-    z-index: var(--z-panel);
-    box-shadow: var(--shadow-lg);
+  .snippet-drawer.open {
     display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    touch-action: none;
   }
 
-  #snippetPanel.mobile-open::before {
-    content: "";
-    display: block;
-    width: 48px;
-    height: 5px;
-    background: var(--border-strong, #64748b);
-    border-radius: 999px;
-    margin: 8px auto 4px;
-    flex-shrink: 0;
-    cursor: ns-resize;
-    touch-action: none;
-  }
-
-  /* 令中間內容區域可以獨立捲動，唔會切走按鈕 */
-  #snippetPanel.mobile-open #snippetContainer {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-bottom: 16px;
-  }
-
-  .snippet-category-body {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 12px 14px;
-  }
-
-  .snippet-item {
-    min-height: 40px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    flex-shrink: 0;
-  }
-
-  .snippet-search input,
-  .snippet-param-form input,
-  .snippet-custom-add input {
-    border-radius: 999px;
-    padding: 8px 14px;
-    font-size: 16px;
-  }
-
-  .snippet-custom-add button {
-    border-radius: 999px;
-    min-height: 40px;
-    padding: 6px 14px;
+  .snippet-handle {
+    display: none;
   }
 }
-/* ======== [3/3] END ======== */
+/* ======== [1/1] END ======== */

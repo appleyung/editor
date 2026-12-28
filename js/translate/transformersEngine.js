@@ -1,120 +1,103 @@
-// ======== [1/3] Transformers.js 引擎初始化、模型大小估算與下載確認 ========
-import { VENDOR_PATHS, APP_CONFIG } from "../config.js";
-import { showToast } from "../ui/toast.js";
-import { confirmRiskModal } from "../ui/modal.js";
-import { startIndeterminateProgress, stopIndeterminateProgress } from "../ui/progress.js";
+// ======== [1/2] Transformers.js Engine ========
+/**
+ * Xenova Transformers.js via CDN.
+ * Models: Xenova/opus-mt-zh-en, Xenova/opus-mt-en-id (~300MB each first time)
+ * Cached by browser Cache API / IndexedDB after first download.
+ */
+let translatorCache = {}; // key: "zh-en" -> pipeline
+let loading = null;
 
-const MODEL_CACHE_NAME = "webide-models-v1";
-const MODELS = {
-  zhEn: { id: "Xenova/opus-mt-zh-en", path: `${VENDOR_PATHS.MODEL_ZH_EN}`, sizeMB: 300 },
-  enId: { id: "Xenova/opus-mt-en-id", path: `${VENDOR_PATHS.MODEL_EN_ID}`, sizeMB: 300 },
+const MODEL_MAP = {
+  "zh-en": "Xenova/opus-mt-zh-en",
+  "en-zh": "Xenova/opus-mt-zh-en", // same model, reverse via task if needed
+  "en-id": "Xenova/opus-mt-en-id",
+  "id-en": "Xenova/opus-mt-en-id",
 };
 
-let pipelineCache = {};
-
-export async function isModelCached(modelKey) {
-  if (!("caches" in window)) return false;
-  try {
-    const cache = await caches.open(MODEL_CACHE_NAME);
-    const keys = await cache.keys();
-    return keys.some((req) => req.url.includes(modelKey));
-  } catch {
-    return false;
+// For zh↔id we go via English as pivot
+function route(from, to) {
+  if (from === to) return [];
+  const direct = `${from}-${to}`;
+  if (MODEL_MAP[direct]) return [{ from, to, model: MODEL_MAP[direct] }];
+  // pivot through en
+  if (from !== "en" && to !== "en") {
+    return [
+      { from, to: "en", model: MODEL_MAP[`${from}-en`] || MODEL_MAP[`en-${from}`] },
+      { from: "en", to, model: MODEL_MAP[`en-${to}`] || MODEL_MAP[`${to}-en`] },
+    ];
   }
+  return [{ from, to, model: MODEL_MAP[direct] }];
 }
 
-export async function requestTransformersEngineSwitch() {
-  return new Promise((resolve) => {
-    confirmRiskModal({
-      title: "切換至 Transformers.js 本地推理",
-      message: `需要下載約 ${MODELS.zhEn.sizeMB + MODELS.enId.sizeMB}MB 翻譯模型（中→英、英→印尼），首次下載會用較多流量；下載後會快取於瀏覽器，下次免重新下載。`,
-      confirmText: "確認並載入 Transformers.js",
-      onConfirm: () => resolve(true),
-    });
+async function getPipeline(modelId) {
+  if (translatorCache[modelId]) return translatorCache[modelId];
+  const { pipeline, env } = await import(
+    "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2"
+  );
+  // Use browser cache; allow local models path if present
+  env.allowLocalModels = false;
+  env.useBrowserCache = true;
+
+  const p = await pipeline("translation", modelId, {
+    progress_callback: (data) => {
+      if (data.status === "progress" && data.progress != null) {
+        const pct = Math.round(data.progress);
+        window.__wvi?.showToast?.(`模型下載中 ${pct}%…`, "info", 1200);
+      }
+    },
   });
-}
-// ======== [1/3] END ========
-
-// ======== [2/3] 下載前計算模型大小、Cache API 快取與 Pipeline 載入 ========
-async function getModelSizeMB(key) {
-  const cached = await isModelCached(MODELS[key].id);
-  if (cached) return 0;
-  return MODELS[key].sizeMB;
+  translatorCache[modelId] = p;
+  return p;
 }
 
-async function ensurePipeline(modelKey) {
-  if (pipelineCache[modelKey]) return pipelineCache[modelKey];
-  const sizeMB = await getModelSizeMB(modelKey);
-  if (sizeMB > 0) {
-    const ok = await new Promise((resolve) => {
-      confirmRiskModal({
-        title: `下載翻譯模型 (${modelKey})`,
-        message: `預計下載約 ${sizeMB}MB（總共約 600MB），會使用大量流量。下載後會存入 Cache API，下次唔使再下載。`,
-        confirmText: "開始下載",
-        onConfirm: () => resolve(true),
-      });
+export async function ensureLoaded(from, to) {
+  const steps = route(from, to);
+  if (!steps.length) return true;
+
+  // Estimate size warning once
+  if (!sessionStorage.getItem("wvi_tf_warned")) {
+    const ok = confirm(
+      "首次使用翻譯需下載機器翻譯模型（每個約 60–300 MB，之後會快取）。\n" +
+      "會消耗流量，確定繼續？"
+    );
+    if (!ok) return false;
+    sessionStorage.setItem("wvi_tf_warned", "1");
+  }
+
+  for (const s of steps) {
+    if (!s.model) {
+      console.warn("[tf] no model for", s.from, s.to);
+      return false;
+    }
+    await getPipeline(s.model);
+  }
+  return true;
+}
+// ======== [1/2] END ========
+
+// ======== [2/2] Translate API ========
+export async function translate(text, from, to) {
+  if (!text?.trim()) return "";
+  if (from === to) return text;
+
+  const steps = route(from, to);
+  if (!steps.length || steps.some((s) => !s.model)) {
+    throw new Error(`不支援的語言對：${from}→${to}`);
+  }
+
+  let current = text;
+  for (const s of steps) {
+    const pipe = await getPipeline(s.model);
+    // opus-mt models use src_lang/tgt sometimes; pipeline handles default
+    const out = await pipe(current, {
+      src_lang: s.from === "zh" ? "zh" : s.from,
+      tgt_lang: s.to === "zh" ? "zh" : s.to,
+      max_new_tokens: 512,
     });
-    if (!ok) throw new Error("使用者取消下載模型");
+    current = Array.isArray(out)
+      ? (out[0]?.translation_text || out[0]?.generated_text || String(out[0]))
+      : (out?.translation_text || String(out));
   }
-
-  if (!window.transformers || !window.transformers.pipeline) {
-    throw new Error("未載入 vendor/transformers/transformers.min.js");
-  }
-
-  startIndeterminateProgress(`載入模型 ${modelKey}...`);
-  try {
-    const pipe = await window.transformers.pipeline("translation", MODELS[modelKey].id, {
-      quantized: true,
-    });
-    pipelineCache[modelKey] = pipe;
-    return pipe;
-  } finally {
-    stopIndeterminateProgress();
-  }
+  return current;
 }
-
-export async function translateWithTransformers(sourceLang, text) {
-  const tasks = [];
-  if (sourceLang === "zh") tasks.push("zhEn", "enId");
-  if (sourceLang === "en") tasks.push("enId");
-  if (sourceLang === "id") tasks.push("zhEn");
-
-  const outputs = {};
-  if (sourceLang === "zh") {
-    const zhEnPipe = await ensurePipeline("zhEn");
-    const resEn = await zhEnPipe(text);
-    const enText = resEn?.[0]?.translation_text || resEn?.translation_text || "";
-    outputs.en = enText;
-    const enIdPipe = await ensurePipeline("enId");
-    const resId = await enIdPipe(enText);
-    outputs.id = resId?.[0]?.translation_text || resId?.translation_text || "";
-  } else if (sourceLang === "en") {
-    const enIdPipe = await ensurePipeline("enId");
-    const resId = await enIdPipe(text);
-    outputs.id = resId?.[0]?.translation_text || resId?.translation_text || "";
-  } else {
-    showToast("印尼文→其他語言需經英文中轉或 ONNX 模型", "info");
-  }
-  return { engine: "transformers.js", outputs };
-}
-// ======== [2/3] END ========
-
-// ======== [3/3] 模型快取查詢與清理介面 ========
-export async function getTransformersCacheStatus() {
-  const zhEn = await isModelCached(MODELS.zhEn.id);
-  const enId = await isModelCached(MODELS.enId.id);
-  return { zhEn, enId, totalCachedMB: (zhEn ? 300 : 0) + (enId ? 300 : 0) };
-}
-
-export async function clearTransformersCache() {
-  if (!("caches" in window)) return false;
-  try {
-    await caches.delete(MODEL_CACHE_NAME);
-    pipelineCache = {};
-    showToast("已清除翻譯模型快取", "info");
-    return true;
-  } catch {
-    return false;
-  }
-}
-// ======== [3/3] END ========
+// ======== [2/2] END ========

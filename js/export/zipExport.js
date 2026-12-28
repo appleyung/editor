@@ -1,43 +1,48 @@
-// ======== [1/2] ZIP 打包輸出（支援密碼 AES 選項、預設唔加密） ========
-import { showToast } from "../ui/toast.js";
-import { getAllFiles } from "../editor/editorManager.js";
+// ======== [1/1] ZIP Export with AES password ========
+/**
+ * Uses @zip.js/zip.js from CDN. Supports AES encryption when password set.
+ */
+export async function exportZip(files, { password = null, filename = "export.zip" } = {}) {
+  const zipjs = await import("https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.54/+esm");
+  const { BlobWriter, TextReader, ZipWriter, Uint8ArrayReader } = zipjs;
 
-export async function exportFilesToZip(files = [], options = {}) {
-  const { password = "", filename = "project.zip" } = options;
-  if (!window.zip || !window.zip.ZipWriter) {
-    showToast("未載入 vendor/zip-js/zip.min.js", "error");
-    return null;
-  }
-
+  // Configure workers if available
   try {
-    const writer = new window.zip.ZipWriter(new window.zip.BlobWriter("application/zip"));
-    const list = files.length > 0 ? files : Object.entries(getAllFiles()).map(([k, v]) => ({
-      filename: `${k}.txt`, content: v,
-    }));
+    zipjs.configure({ useWebWorkers: false });
+  } catch {}
 
-    for (const f of list) {
-      const data = new window.TextReader(String(f.content ?? ""));
-      await writer.add(f.filename, data, {
+  const writer = new ZipWriter(new BlobWriter("application/zip"), {
+    password: password || undefined,
+    encryptionStrength: password ? 3 : undefined, // AES-256
+  });
+
+  for (const [name, data] of Object.entries(files)) {
+    if (typeof data === "string") {
+      await writer.add(name, new TextReader(data), {
         password: password || undefined,
-        encryptionStrength: password ? 3 : 0,
+        encryptionStrength: password ? 3 : undefined,
+      });
+    } else if (data instanceof Blob || data instanceof Uint8Array) {
+      const reader = data instanceof Uint8Array
+        ? new Uint8ArrayReader(data)
+        : new zipjs.BlobReader(data);
+      await writer.add(name, reader, {
+        password: password || undefined,
+        encryptionStrength: password ? 3 : undefined,
       });
     }
-    return await writer.close();
-  } catch (err) {
-    showToast(`ZIP 打包失敗：${err.message}`, "error");
-    return null;
   }
-}
-// ======== [1/2] END ========
 
-// ======== [2/2] 預設唔加密檢查與一鍵匯出專案 ZIP ========
-export async function exportProjectZipWithPrompt(password = "") {
-  const ok = await exportFilesToZip([], { password });
-  if (ok) showToast(password ? "已匯出加密 ZIP" : "已匯出 ZIP（無加密）", "success");
-  return ok;
+  const blob = await writer.close();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  window.__wvi?.showToast?.(
+    password ? "已匯出加密 ZIP（AES）" : "已匯出 ZIP",
+    "success"
+  );
+  return blob;
 }
-
-export function isZipEncryptionEnabled(password) {
-  return Boolean(password && password.length > 0);
-}
-// ======== [2/2] END ========
+// ======== [1/1] END ========

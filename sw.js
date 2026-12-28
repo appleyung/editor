@@ -1,6 +1,6 @@
-// ======== [1/3] Service Worker 初始化、快取版本與核心靜態資源清單 ========
-const CACHE_NAME = "web-visual-ide-v1";
-const CORE_ASSETS = [
+/* ======== [1/1] Service Worker ======== */
+const CACHE = "wvi-v3";
+const CORE = [
   "./",
   "./index.html",
   "./manifest.json",
@@ -17,55 +17,36 @@ const CORE_ASSETS = [
   "./css/zip.css",
   "./js/main.js",
   "./js/config.js",
-  "./locales/zh-TW.json",
-  "./locales/en.json",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+self.addEventListener("install", (e) => {
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())
   );
 });
-// ======== [1/3] END ========
 
-// ======== [2/3] Activate 清理舊快取與 Fetch 快取優先／網絡後備策略 ========
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
+  e.respondWith(
+    caches.match(e.request).then((cached) => {
       if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200) return response;
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return response;
+      return fetch(e.request).then((res) => {
+        if (res.ok && e.request.method === "GET") {
+          const clone = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, clone));
+        }
+        return res;
       }).catch(() => caches.match("./index.html"));
     })
   );
 });
-// ======== [2/3] END ========
-
-// ======== [3/3] 訊息通道：估算快取大小與清除快取 ========
-self.addEventListener("message", (event) => {
-  const data = event.data || {};
-  if (data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
-  if (data.type === "CLEAR_CACHE") {
-    event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
-    );
-  }
-});
-// ======== [3/3] END ========
+/* ======== [1/1] END ======== */

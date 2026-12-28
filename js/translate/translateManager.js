@@ -1,144 +1,75 @@
-// ======== [1/3] 翻譯管理器初始化、三語方格雙向綁定與 2 秒 Debounce ========
-import { APP_CONFIG } from "../config.js";
-import { showToast } from "../ui/toast.js";
+// ======== [1/1] Translate Manager ========
+import { DEBOUNCE } from "../config.js";
 
-const translateState = {
-  activeEngine: "transformers", // "transformers" | "onnx"
-  timer: null,
-  isTranslating: false,
-};
+let timers = { zh: null, en: null, id: null };
+let busy = false;
 
-export function initTranslateManager() {
-  bindThreeBoxes();
-  bindEngineToggle();
-  window.addEventListener("app:translate-engine-change", (e) => {
-    translateState.activeEngine = e.detail?.engine || "transformers";
-  });
-}
-
-function bindThreeBoxes() {
-  const zh = document.getElementById("txtZh");
-  const en = document.getElementById("txtEn");
-  const id = document.getElementById("txtId");
-  if (!zh || !en || !id) return;
-
-  zh.addEventListener("input", () => scheduleTranslate("zh", zh.value));
-  en.addEventListener("input", () => scheduleTranslate("en", en.value));
-  id.addEventListener("input", () => scheduleTranslate("id", id.value));
-}
-
-function scheduleTranslate(sourceLang, text) {
-  clearTimeout(translateState.timer);
-  const statusEl = document.getElementById("translateStatus");
-  if (!text || !text.trim()) {
-    if (statusEl) {
-      statusEl.textContent = "待命（停手 2 秒後翻譯）";
-      statusEl.dataset.state = "idle";
-    }
-    return;
-  }
-  if (statusEl) {
-    statusEl.textContent = "等待輸入停止（2 秒後翻譯）...";
-    statusEl.dataset.state = "translating";
-  }
-  translateState.timer = setTimeout(() => {
-    runTranslate(sourceLang, text);
-  }, APP_CONFIG.LIMITS.TRANSLATE_DEBOUNCE_MS);
-}
-
-// ======== [2/3] 三層翻譯後備：Transformers.js -> ONNX Runtime Web -> Google iframe ========
-async function runTranslate(sourceLang, text) {
-  if (translateState.isTranslating) return;
-  translateState.isTranslating = true;
-  const statusEl = document.getElementById("translateStatus");
-  if (statusEl) {
-    statusEl.innerHTML = '<span class="translate-spinner"></span>翻譯中...';
-    statusEl.dataset.state = "translating";
-  }
-
-  try {
-    const result = await translateWithFallback(sourceLang, text);
-    applyTranslatedOutput(sourceLang, result);
-    if (statusEl) {
-      statusEl.textContent = `翻譯完成（引擎：${result.engine}）`;
-      statusEl.dataset.state = "done";
-    }
-  } catch (err) {
-    if (statusEl) {
-      statusEl.textContent = `翻譯失敗：${err.message}`;
-      statusEl.dataset.state = "error";
-    }
-    showToast("翻譯失敗，已切換後備方案", "warn");
-  } finally {
-    translateState.isTranslating = false;
-  }
-}
-
-async function translateWithFallback(sourceLang, text) {
-  try {
-    const mod = translateState.activeEngine === "onnx"
-      ? await import("./onnxEngine.js")
-      : await import("./transformersEngine.js");
-    const fn = translateState.activeEngine === "onnx" ? mod.translateWithOnnx : mod.translateWithTransformers;
-    return await fn(sourceLang, text);
-  } catch (err) {
-    try {
-      const mod = translateState.activeEngine === "onnx"
-        ? await import("./transformersEngine.js")
-        : await import("./onnxEngine.js");
-      const fn = translateState.activeEngine === "onnx" ? mod.translateWithTransformers : mod.translateWithOnnx;
-      return await fn(sourceLang, text);
-    } catch {
-      const fb = await import("./fallback.js");
-      return await fb.translateWithGoogleFallback(sourceLang, text);
-    }
-  }
-}
-// ======== [2/3] END ========
-
-// ======== [3/3] 輸出套用、引擎切換提示與狀態查詢 ========
-function applyTranslatedOutput(sourceLang, result) {
+export function init() {
   const map = {
-    zh: ["txtEn", "txtId"],
-    en: ["txtZh", "txtId"],
-    id: ["txtZh", "txtEn"],
+    zh: document.getElementById("transZh"),
+    en: document.getElementById("transEn"),
+    id: document.getElementById("transId"),
   };
-  const targets = map[sourceLang] || [];
-  if (result.outputs) {
-    Object.entries(result.outputs).forEach(([lang, text]) => {
-      const elId = lang === "zh" ? "txtZh" : lang === "en" ? "txtEn" : "txtId";
-      const el = document.getElementById(elId);
-      if (el) el.value = text;
+  Object.entries(map).forEach(([lang, el]) => {
+    if (!el) return;
+    el.addEventListener("input", () => {
+      clearTimeout(timers[lang]);
+      timers[lang] = setTimeout(() => onSourceChange(lang, el.value), DEBOUNCE.translate);
     });
-  } else if (targets.length > 0 && result.text) {
-    const el = document.getElementById(targets[0]);
-    if (el) el.value = result.text;
-  }
-}
-
-function bindEngineToggle() {
-  const btn = document.getElementById("btnEngineToggle");
-  if (!btn) return;
-  btn.addEventListener("click", async () => {
-    const next = translateState.activeEngine === "transformers" ? "onnx" : "transformers";
-    try {
-      const mod = next === "onnx"
-        ? await import("./onnxEngine.js")
-        : await import("./transformersEngine.js");
-      const confirmFn = next === "onnx" ? mod.requestOnnxEngineSwitch : mod.requestTransformersEngineSwitch;
-      if (typeof confirmFn === "function") {
-        await confirmFn();
-      }
-      translateState.activeEngine = next;
-      btn.textContent = next === "onnx" ? "切換 Transformers.js" : "切換 ONNX 引擎";
-      btn.classList.toggle("active-onnx", next === "onnx");
-    } catch (err) {
-      showToast(err.message || "引擎切換失敗", "warn");
-    }
   });
 }
 
-export function getTranslateState() {
-  return { activeEngine: translateState.activeEngine, isTranslating: translateState.isTranslating };
+async function onSourceChange(srcLang, text) {
+  if (!text.trim() || busy) return;
+  busy = true;
+  setStatus(srcLang, "準備中…", true);
+
+  const targets = ["zh", "en", "id"].filter((l) => l !== srcLang);
+  try {
+    const engine = await import("./transformersEngine.js");
+    // ensure models (with user confirm)
+    for (const tgt of targets) {
+      const ok = await engine.ensureLoaded(srcLang, tgt);
+      if (!ok) {
+        targets.forEach((t) => setStatus(t, "已取消", false));
+        return;
+      }
+    }
+    for (const tgt of targets) {
+      setStatus(tgt, "翻譯中…", true);
+      try {
+        const result = await engine.translate(text, srcLang, tgt);
+        const el = document.getElementById(
+          tgt === "zh" ? "transZh" : tgt === "en" ? "transEn" : "transId"
+        );
+        if (el) el.value = result || "";
+        setStatus(tgt, "完成", false);
+      } catch (err) {
+        console.warn("[translate]", err);
+        setStatus(tgt, "失敗，嘗試後備…", true);
+        try {
+          const fb = await import("./fallback.js");
+          await fb.translate(text, srcLang, tgt);
+          setStatus(tgt, "已開 Google", false);
+        } catch {
+          setStatus(tgt, "失敗", false);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[translate] engine", err);
+    window.__wvi?.showToast?.("翻譯引擎載入失敗", "error");
+  } finally {
+    setStatus(srcLang, "", false);
+    busy = false;
+  }
 }
-// ======== [3/3] END ========
+
+function setStatus(lang, msg, isBusy) {
+  const id = lang === "zh" ? "statusZh" : lang === "en" ? "statusEn" : "statusId";
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle("busy", !!isBusy);
+}
+// ======== [1/1] END ========
