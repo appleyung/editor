@@ -1698,8 +1698,10 @@
   window.addEventListener("resize", function () { scaleDeviceFrame(); });
 
 
-  function wviPreviewGestures() { return; // native pane scroll only
-    if (false) {
+  function wviPreviewGestures() { /* native pane scroll only */ }
+  // Legacy pinch/drag gesture code below is disabled dead code kept for reference.
+  // (The old "return; + if (false) {" hack left this file with one unclosed brace.)
+  if (false) {
     var wrap = $("previewFrameWrap");
     if (!wrap || wrap.dataset.gest) return;
     wrap.dataset.gest = "1";

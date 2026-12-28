@@ -1,6 +1,12 @@
 // Emergency boot v9 — real-ish diagnose, clickable console, canvas preview
 (function () {
   function $(id) { return document.getElementById(id); }
+  // Shared click-binder. Must live at IIFE top level: start() and bindTools()
+  // both call it; a nested copy inside bindTools() caused ReferenceError: bind is not defined.
+  function bind(id, fn) {
+    var el = $(id);
+    if (el && !el.dataset.emBound) { el.dataset.emBound = "1"; el.addEventListener("click", fn); }
+  }
 
   var TEMPLATES = {
     html: "<!DOCTYPE html>\n<html lang=\"zh-Hant\">\n<head>\n  <meta charset=\"UTF-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>預覽頁面</title>\n</head>\n<body>\n  <h1>預覽頁面</h1>\n  <button type=\"button\" id=\"btn\">點我</button>\n</body>\n</html>",
@@ -1624,10 +1630,6 @@
         renderSnippets();
       });
     });
-    function bind(id, fn) {
-      var el = $(id);
-      if (el && !el.dataset.emBound) { el.dataset.emBound = "1"; el.addEventListener("click", fn); }
-    }
     bind("btnPreviewRun", function () { diagnose(); renderPreview(); });
     bind("btnFormat", function () {
       if (!ta) return;

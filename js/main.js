@@ -93,11 +93,9 @@ async function boot() {
     }
   }
 
-  if ("serviceWorker" in navigator) {
-    // navigator.serviceWorker.register("./sw.js").catch((e) => {
-      console.warn("[sw] register failed", e);
-    });
-  }
+  // Service worker registration is intentionally disabled here:
+  // emergency-boot.js unregisters all SWs on boot to avoid stale cache-first
+  // responses after updates. sw.js is kept for manual/optional use only.
 
   // Critical: initial preview so pane is not blank
   triggerInitialPreview();
